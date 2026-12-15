@@ -64,3 +64,5 @@ Audio may briefly cut out or fail to start on some combinations of game build, l
 Keep the original author when integrating an existing commit. Use a `Co-authored-by` trailer for work authored jointly, with each co-author’s confirmed GitHub email.
 
 Developed by **Alex Guale Muñoz** and licensed under [GPL-3.0-or-later](LICENSE). See [Credits and licenses](CREDITS.md) for contributions, technical references and dependency sources. The installer contains no original game resources, runner, or third-party mod loader.
+
+[![Ko-fi](https://img.shields.io/badge/Buy%20me%20a%20coffee-Ko--fi-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/alexguale0508)
