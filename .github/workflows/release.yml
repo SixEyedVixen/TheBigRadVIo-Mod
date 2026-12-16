@@ -1,0 +1,174 @@
+name: Build and Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to create (e.g. v2.0.1-ytmrs.1). Leave empty for build-only.'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download and verify pinned Node.js runtime
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $record = (Get-Content -LiteralPath "installer/third-party/Node-runtime.txt" -Raw).Trim() -split '\s+'
+          $version = $record[0]
+          $expectedHash = $record[1].ToLowerInvariant()
+          $nodeDir = Join-Path $env:RUNNER_TEMP "node-runtime"
+          New-Item -ItemType Directory -Path $nodeDir -Force | Out-Null
+          $nodeExe = Join-Path $nodeDir "node.exe"
+          Invoke-WebRequest -Uri "https://nodejs.org/dist/$version/win-x64/node.exe" -OutFile $nodeExe -UseBasicParsing
+          $actualHash = (Get-FileHash -LiteralPath $nodeExe -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actualHash -ne $expectedHash) {
+            throw "Node.js SHA-256 mismatch: expected $expectedHash, got $actualHash"
+          }
+          $sig = Get-AuthenticodeSignature -FilePath $nodeExe
+          if ($sig.Status -ne 'Valid') {
+            throw "Node.js signature is not valid: $($sig.Status)"
+          }
+          Add-Content -LiteralPath $env:GITHUB_PATH -Value $nodeDir
+          Add-Content -LiteralPath $env:GITHUB_ENV -Value "NODE_EXE=$nodeExe"
+
+      - name: Build binaries, installer, and run self-tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & "$PWD\installer\Build.ps1" -Node $env:NODE_EXE
+
+      - name: Run installer fixture verification
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & $env:NODE_EXE tools/verify-setup.mjs
+          if ($LASTEXITCODE -ne 0) {
+            throw "verify-setup.mjs exited with $LASTEXITCODE"
+          }
+
+      - name: Package release archive and checksums
+        id: package
+        shell: pwsh
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME }
+                 elseif (-not [string]::IsNullOrWhiteSpace($env:INPUT_TAG)) { $env:INPUT_TAG.Trim() }
+                 else { "build-$($env:GITHUB_RUN_NUMBER)" }
+          $shouldRelease = ($env:GITHUB_REF_TYPE -eq 'tag') -or (-not [string]::IsNullOrWhiteSpace($env:INPUT_TAG))
+
+          $outDir = Join-Path $PWD "release-out"
+          $stage = Join-Path $env:RUNNER_TEMP "release-stage"
+          if (Test-Path -LiteralPath $outDir) { Remove-Item -LiteralPath $outDir -Recurse -Force }
+          if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
+          New-Item -ItemType Directory -Path $outDir, (Join-Path $stage "binaries/mods"), (Join-Path $stage "docs") -Force | Out-Null
+
+          $setupExe = Join-Path $PWD "installer/dist/SpotifyRadioSetup.exe"
+          Copy-Item -LiteralPath $setupExe -Destination (Join-Path $outDir "SpotifyRadioSetup.exe")
+          Copy-Item -LiteralPath $setupExe -Destination (Join-Path $stage "SpotifyRadioSetup.exe")
+
+          $mods = Join-Path $PWD "build/mods"
+          $binaryNames = @('zSpotifyRadioTrial.dll', 'SpotifyRadioVise.asi', 'SpotifySpatialAudio.exe', 'SpotifyRadioMetadata.exe')
+          foreach ($name in $binaryNames) {
+            Copy-Item -LiteralPath (Join-Path $mods $name) -Destination (Join-Path $stage "binaries/mods/$name")
+          }
+          Copy-Item -LiteralPath (Join-Path $PWD "config/SpotifyRadio.ini") -Destination (Join-Path $stage "binaries/mods/SpotifyRadio.ini")
+
+          foreach ($doc in @('README.txt', 'INSTALL.txt', 'CREDITS.md', 'LICENSE')) {
+            Copy-Item -LiteralPath (Join-Path $PWD $doc) -Destination $stage
+          }
+          foreach ($doc in @('ytm-rs-integration.md', 'Audio-ViceHook-VISE.md', 'Personal-radio.md', 'PR5-sardinecat-integration.md', 'Release-v2.0.1.md')) {
+            Copy-Item -LiteralPath (Join-Path $PWD "docs/$doc") -Destination (Join-Path $stage "docs/$doc")
+          }
+
+          $sumEntries = @()
+          foreach ($rel in @('SpotifyRadioSetup.exe') + (($binaryNames + 'SpotifyRadio.ini') | ForEach-Object { "binaries/mods/$_" })) {
+            $hash = (Get-FileHash -LiteralPath (Join-Path $stage $rel) -Algorithm SHA256).Hash.ToLowerInvariant()
+            $sumEntries += "$hash  $rel"
+          }
+          [IO.File]::WriteAllText((Join-Path $stage "SHA256SUMS.txt"), (($sumEntries -join "`r`n") + "`r`n"), [Text.UTF8Encoding]::new($false))
+
+          $zipName = "SpotifyRadio-$tag.zip"
+          $zipPath = Join-Path $outDir $zipName
+          Compress-Archive -Path (Join-Path $stage "*") -DestinationPath $zipPath -CompressionLevel Optimal
+
+          $setupHash = (Get-FileHash -LiteralPath (Join-Path $outDir "SpotifyRadioSetup.exe") -Algorithm SHA256).Hash.ToLowerInvariant()
+          $zipHash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          [IO.File]::WriteAllText((Join-Path $outDir "SpotifyRadioSetup.exe.sha256"), "$setupHash  SpotifyRadioSetup.exe`r`n", [Text.UTF8Encoding]::new($false))
+          [IO.File]::WriteAllText((Join-Path $outDir "$zipName.sha256"), "$zipHash  $zipName`r`n", [Text.UTF8Encoding]::new($false))
+
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "tag=$tag"
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "zip_name=$zipName"
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "setup_sha256=$setupHash"
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "zip_sha256=$zipHash"
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("should_release=" + $shouldRelease.ToString().ToLowerInvariant())
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: SpotifyRadio-${{ steps.package.outputs.tag }}
+          path: release-out/*
+
+      - name: Publish GitHub Release
+        if: steps.package.outputs.should_release == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.package.outputs.tag }}
+          ZIP_NAME: ${{ steps.package.outputs.zip_name }}
+          SETUP_SHA256: ${{ steps.package.outputs.setup_sha256 }}
+          ZIP_SHA256: ${{ steps.package.outputs.zip_sha256 }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $notes = @(
+            "Spotify Radio fork release built with GitHub Actions from ``$($env:GITHUB_SHA)``."
+            ""
+            "## Highlights"
+            "- Based on [alexguale0508/LARP-SpotifyRadio](https://github.com/alexguale0508/LARP-SpotifyRadio) v2.0.1"
+            "- Adds opt-in **ytm-rs** desktop audio source (``Mode=ytmrs`` / ``ytm-rs``) with ``[YTMRs]`` volume, autoplay, popups, WASAPI capture, and GSMTC + window-title metadata"
+            "- Updated **YT Music Radio** wheel icon using the ``ytm-rs`` logo"
+            "- Compatible with both upstream VODKA and the custom VODKA gyro-weather fork"
+            ""
+            "See [docs/ytm-rs-integration.md](https://github.com/SixEyedVixen/VODKA-SpotifyRadio/blob/$($env:TAG)/docs/ytm-rs-integration.md) and [CHANGELOG.md](https://github.com/SixEyedVixen/VODKA-SpotifyRadio/blob/$($env:TAG)/CHANGELOG.md) for details."
+            ""
+            "## SHA-256 Checksums"
+            "- ``SpotifyRadioSetup.exe``: ``$($env:SETUP_SHA256)``"
+            "- ``$($env:ZIP_NAME)``: ``$($env:ZIP_SHA256)``"
+          ) -join "`n"
+          $notesFile = Join-Path $env:RUNNER_TEMP "release-notes.md"
+          [IO.File]::WriteAllText($notesFile, $notes, [Text.UTF8Encoding]::new($false))
+
+          $files = @(
+            "release-out/SpotifyRadioSetup.exe",
+            "release-out/SpotifyRadioSetup.exe.sha256",
+            "release-out/$($env:ZIP_NAME)",
+            "release-out/$($env:ZIP_NAME).sha256"
+          )
+
+          $exists = $true
+          try {
+            gh release view $env:TAG *> $null
+            if ($LASTEXITCODE -ne 0) { $exists = $false }
+          } catch {
+            $exists = $false
+          }
+
+          if ($exists) {
+            gh release upload $env:TAG @files --clobber
+            gh release edit $env:TAG --title "Spotify Radio $($env:TAG)" --notes-file $notesFile
+          } else {
+            gh release create $env:TAG @files --title "Spotify Radio $($env:TAG)" --notes-file $notesFile --target $env:GITHUB_SHA
+          }

@@ -6,14 +6,14 @@
 
 Spotify Radio is a Windows mod that brings your music to the game's radio wheel. It uses the WKTT station slot and supports Spotify desktop, YouTube Music through YTMDesktop or ytm-rs, and local files. Spotify, YTMDesktop and local music were tested in VODKA with both ViceHook and VISE. The maintainer confirmed the headphone switching and radio-wheel control fixes in-game.
 
-[Instalación en español / Installation in English](INSTALL.txt) · [Release notes](docs/Release-v2.0.1.md) · [Changelog](CHANGELOG.md) · [Credits and licenses](CREDITS.md)
+[Instalación en español / Installation in English](INSTALL.txt) · [Releases](https://github.com/SixEyedVixen/VODKA-SpotifyRadio/releases) · [ytm-rs integration](docs/ytm-rs-integration.md) · [Changelog](CHANGELOG.md) · [Credits and licenses](CREDITS.md)
 
 ## What’s new
 
 - **Native track information.** The current title and artist refresh in the original radio wheel while it stays open, including manual track changes and automatic track advances. The optional media card and notifications can be configured independently.
 - **Vehicle radio and personal devices.** Listen in a vehicle, through the character’s in-game headphones or AirPods, or through a supported portable radio or speaker. Headphones use stereo. A portable speaker plays from the position where you tuned it and offers power and three volume levels through the game interface.
 - **Shared spatial audio.** ViceHook and VISE use the same gain, normalization and spatial mixing path. The default exterior range is 35 m. Vehicle, headphone and portable playback share one output voice with smooth transitions.
-- **ytm-rs source.** Select **ytm-rs** in the installer to use the separately installed `ytm-rs` desktop app. It reads the app's Windows media session and window title, uses the **YT Music Radio** station artwork, and keeps its own `[YTMRs]` volume, autoplay and popup settings. Neither `ytm-rs` nor VODKA needs to be modified.
+- **ytm-rs source.** Select **ytm-rs** in the installer to use the separately installed `ytm-rs` desktop app. It reads the app's Windows media session and window title, uses the `ytm-rs` **YT Music Radio** station artwork, and keeps its own `[YTMRs]` volume, autoplay and popup settings. Neither `ytm-rs` nor VODKA needs to be modified.
 - **Source and audio settings.** Change sources and select a music folder through the installer. YTMDesktop and ytm-rs each have separate volume, optional autoplay and notifications. Spotify and local music share the radio master level in `SpotifyRadio.ini`.
 - **Source-specific artwork and names.** Set the source in the installer with the runner closed to apply Spotify Radio, YT Music Radio, or Local Music Radio. Runners that share game resources can keep a common logo.
 - **Receiver and control fixes.** Switching away on headphones silences our music without pausing the source. Confirmed power-off can pause playback, and the mod resumes only playback it paused. Portable Low, Medium, and Loud settings change gain while the track keeps playing.
@@ -32,7 +32,7 @@ Use Windows x64, the supported game's resources, and a runner with ViceHook or V
 
 ## Install, update or remove
 
-1. Build from source in this fork with `build.cmd` and `installer/Build.ps1` (or download the upstream [v2.0.1 release](https://github.com/alexguale0508/LARP-SpotifyRadio/releases/tag/v2.0.1) without `ytm-rs`). Close the runner and Spotify Radio helpers, then open `SpotifyRadioSetup.exe`.
+1. Download and verify `SpotifyRadioSetup.exe` (or `SpotifyRadio-<version>.zip`) from [Releases](https://github.com/SixEyedVixen/VODKA-SpotifyRadio/releases), built automatically via [GitHub Actions](.github/workflows/release.yml) (or build from source with `build.cmd` and `installer/Build.ps1`). Close the runner and Spotify Radio helpers, then open `SpotifyRadioSetup.exe`.
 2. Select the runner folder and, if requested, the game folder. Choose ViceHook or VISE. Automatic detection is available when exactly one compatible loader is found.
 3. Choose **Install** or **Update** and configure the music source. To switch loaders later, select the other loader and choose **Change loader**. The installer deploys one adapter.
 4. Start the runner and tune to the station name associated with your source. To remove the mod later, close the runner and use **Uninstall**. The installer restores verified original resources when the last registered runner stops using them.
