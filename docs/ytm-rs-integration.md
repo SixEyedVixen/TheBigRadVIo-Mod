@@ -41,9 +41,9 @@ Spotify Radio can use [ytm-rs](https://github.com/grapedjuice/ytm-rs) as an opti
 
 ## VODKA compatibility
 
-The integration is shared by both Spotify Radio branches:
+The integration is compatible with both VODKA trees:
 
-- `main` targets upstream VODKA (`vodka-main.zip`).
-- `vodka-custom-v0.7.5-gyro-weather` targets the custom VODKA v0.7.5 fork with gyro, weather, rain, settings, launcher, localization and process-environment changes.
+- Upstream VODKA (`vodka-main.zip`).
+- The custom VODKA v0.7.5 gyro-weather fork (`vodka-custom-v0.7.5-gyro-weather.zip`), which differs in gyro, weather, rain, settings, launcher, localization and process-environment handling. Those areas are outside Spotify Radio.
 
-The mod loader, radio-wheel and runner interfaces used by Spotify Radio are the same in both VODKA trees, so no source divergence is required.
+The mod loader, radio-wheel and runner interfaces used by Spotify Radio are the same in both VODKA trees, so no source or configuration divergence is required.
