@@ -1,6 +1,8 @@
-# Spotify Radio v2.0.1
+# Spotify Radio (VODKA Fork)
 
 ![Spotify Radio station artwork](assets/SpotifyRadio.png)
+
+> Fork of [alexguale0508/LARP-SpotifyRadio](https://github.com/alexguale0508/LARP-SpotifyRadio) (v2.0.1) adding opt-in **[ytm-rs](docs/ytm-rs-integration.md)** support on top of the v2.0.1 baseline, compatible with both upstream VODKA and the custom VODKA gyro-weather fork.
 
 Spotify Radio is a Windows mod that brings your music to the game's radio wheel. It uses the WKTT station slot and supports Spotify desktop, YouTube Music through YTMDesktop or ytm-rs, and local files. Spotify, YTMDesktop and local music were tested in VODKA with both ViceHook and VISE. The maintainer confirmed the headphone switching and radio-wheel control fixes in-game.
 
@@ -30,7 +32,7 @@ Use Windows x64, the supported game's resources, and a runner with ViceHook or V
 
 ## Install, update or remove
 
-1. Download and verify the ZIP from the [v2.0.1 release](https://github.com/alexguale0508/LARP-SpotifyRadio/releases/tag/v2.0.1). Close the runner and Spotify Radio helpers, then open `SpotifyRadioSetup.exe`.
+1. Build from source in this fork with `build.cmd` and `installer/Build.ps1` (or download the upstream [v2.0.1 release](https://github.com/alexguale0508/LARP-SpotifyRadio/releases/tag/v2.0.1) without `ytm-rs`). Close the runner and Spotify Radio helpers, then open `SpotifyRadioSetup.exe`.
 2. Select the runner folder and, if requested, the game folder. Choose ViceHook or VISE. Automatic detection is available when exactly one compatible loader is found.
 3. Choose **Install** or **Update** and configure the music source. To switch loaders later, select the other loader and choose **Change loader**. The installer deploys one adapter.
 4. Start the runner and tune to the station name associated with your source. To remove the mod later, close the runner and use **Uninstall**. The installer restores verified original resources when the last registered runner stops using them.
@@ -41,7 +43,7 @@ See the [bilingual installation guide](INSTALL.txt) for routing, updates and res
 
 With the game focused and the custom station selected and highlighted in the open radio selector, use **J** or **Square / Xbox X** for the previous track and **L** or **Circle / Xbox B** for the next track. Play/pause defaults to **Ctrl+Alt+K**. Bindings can be changed or disabled in `[Controls]` in `SpotifyRadio.ini`. The controls can respond late or miss an input, and desktop transport depends on the selected app’s media session.
 
-Audio may briefly cut out or fail to start on some combinations of game build, loader, source and device. If Spotify, YTMDesktop or ytm-rs is silent, check its alternate output with the runner closed. When reporting a reproducible issue, give the game build, loader and version, source, and steps. The installer’s **Diagnostics** export is preferable to publishing full personal logs. [Report an issue](https://github.com/alexguale0508/LARP-SpotifyRadio/issues).
+Audio may briefly cut out or fail to start on some combinations of game build, loader, source and device. If Spotify, YTMDesktop or ytm-rs is silent, check its alternate output with the runner closed. When reporting a reproducible issue, give the game build, loader and version, source, and steps. The installer’s **Diagnostics** export is preferable to publishing full personal logs. [Report an issue](https://github.com/SixEyedVixen/VODKA-SpotifyRadio/issues).
 
 ## Source and documentation
 

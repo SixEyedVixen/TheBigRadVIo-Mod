@@ -1,1 +1,1 @@
-An immersive in-game radio mod featuring Spotify, YouTube Music, local music, real-time native metadata, spatial audio, headphones and portable radios. Supports ViceHook and VISE.
+Fork of LARP-SpotifyRadio adding ytm-rs support. Immersive in-game radio mod for VODKA featuring Spotify, YouTube Music (YTMDesktop & ytm-rs), local music, real-time native metadata, spatial audio, headphones and portable radios. Supports ViceHook and VISE.
