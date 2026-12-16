@@ -1232,10 +1232,10 @@ sealed class Setup : Form
     {
         if (busy || layout == null) return;
         string selected = layout.root;
-        Begin(T("Detecting Spotify and Windows outputs…", "Detectando Spotify y las salidas de Windows…"));
+        string sourceName = AudioSourceName(layout.sourceMode);
+        Begin(T("Detecting " + sourceName + " and Windows outputs…", "Detectando " + sourceName + " y las salidas de Windows…"));
         try {
             string result = await Task.Run(() => engine.Run("scan-audio", selected, null, null));
-            string sourceName = AudioSourceName(layout.sourceMode);
             var summary = new List<string>();
             foreach (var line in result.Split(new[]{'\n'}, StringSplitOptions.RemoveEmptyEntries)) {
                 string[] device = line.TrimEnd('\r').Split(new[]{'\t'}, 4);

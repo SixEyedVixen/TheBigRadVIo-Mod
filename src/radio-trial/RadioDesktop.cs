@@ -537,7 +537,7 @@ internal static class RadioDesktop {
                             }
                             hadError=false;
                         } catch(Exception e) {
-                            if(!hadError)Note("Spotify metadata read failed: "+e.GetBaseException().Message);
+                            if(!hadError)Note(sourceLabel+" metadata read failed: "+e.GetBaseException().Message);
                             hadError=true;
                         }
                     }

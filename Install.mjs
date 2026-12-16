@@ -905,7 +905,7 @@ async function main() {
         const sourceChange = action === 'folder' || action === 'source';
         if (action === 'ytm-options') {
             await configureYtmOptions(current, gameArg);
-            console.log(`${current.sourceMode === 'ytmrs' || readSourceSettings(path.join(current.mods, config)).mode === 'ytmrs' ? 'ytm-rs' : 'YTMDesktop'} preferences saved.`);
+            console.log(`${readSourceSettings(path.join(current.mods, config)).mode === 'ytmrs' ? 'ytm-rs' : 'YTMDesktop'} preferences saved.`);
             return;
         }
         const target = current.pending || current.manifest?.game ||
@@ -965,8 +965,11 @@ async function main() {
                     ? await configureMusicFolder(layout, gameArg, undefined, options)
                     : await configureSource(layout, gameArg, undefined, undefined, options);
                 if (selected) console.log(selected);
-                else console.log(readSourceSettings(path.join(current.mods, config)).mode === 'ytmdesktop' ? 'YTMDesktop selected.' :
-                    readSourceSettings(path.join(current.mods, config)).mode === 'ytmrs' ? 'ytm-rs selected.' : 'Spotify desktop selected.');
+                else {
+                    const savedMode = readSourceSettings(path.join(current.mods, config)).mode;
+                    console.log(savedMode === 'ytmdesktop' ? 'YTMDesktop selected.' :
+                        savedMode === 'ytmrs' ? 'ytm-rs selected.' : 'Spotify desktop selected.');
+                }
                 for (const message of artwork) console.log(message);
                 return;
             }
