@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Add an opt-in **ytm-rs** source (`Mode=ytmrs`, alias `ytm-rs`) for the separately installed `ytm-rs` desktop app. Add ytm-rs to the installer source selector and use the YT Music Radio station name and artwork.
+- Capture `ytm-rs.exe` audio sessions and process trees through the existing spatial WASAPI route. Confirmation, routing, process discovery and diagnostics now recognize ytm-rs and its `[YTMRs]` section.
+- Select ytm-rs metadata and transport through its `ytm-rs.exe` GSMTC session, with `Title - Artist` and `Title` window-caption fallback that ignores the idle `YT Music` caption and YTMDesktop-only suffixes.
+- Give ytm-rs its own `[YTMRs]` `MasterVolume` (0-200%), `AutoPlayOnTune` and `Popups` settings, separate from `[YTMDesktop]` and `[Spatial] RadioVolume`.
+- Keep the integration inside SpotifyRadio: `ytm-rs`, upstream VODKA and the custom VODKA fork are unchanged. Update the installer, verifiers, configuration and documentation.
+
 ## 2.0.1
 
 - Apply the source’s artwork with the runner closed and show Spotify Radio, YT Music Radio, or Local Music Radio in the native selector. Preserve shared artwork and verified original-resource backups.

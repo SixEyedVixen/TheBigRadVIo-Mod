@@ -3,7 +3,7 @@
 #include <string>
 
 struct AudioSource {
-    enum class Mode { Spotify, Folder, External, YTMusicDesktop, Disabled };
+    enum class Mode { Spotify, Folder, External, YTMusicDesktop, YTMRs, Disabled };
     Mode mode = Mode::Spotify;
     std::wstring executable;
 
@@ -14,6 +14,8 @@ struct AudioSource {
         if (!_wcsicmp(mode, L"folder")) return {Mode::Folder, {}};
         if (!_wcsicmp(mode, L"ytmdesktop") || !_wcsicmp(mode, L"youtube-music-desktop"))
             return {Mode::YTMusicDesktop, {}};
+        if (!_wcsicmp(mode, L"ytmrs") || !_wcsicmp(mode, L"ytm-rs"))
+            return {Mode::YTMRs, {}};
         if (_wcsicmp(mode, L"external")) return {Mode::Disabled, {}};
         wchar_t path[32768]{};
         const DWORD size = GetPrivateProfileStringW(L"Source", L"ExecutablePath", L"", path, ARRAYSIZE(path), ini);
@@ -36,14 +38,24 @@ struct AudioSource {
             const auto* slash = wcsrchr(image, L'\\');
             return slash && !_wcsicmp(slash + 1, L"youtube-music-desktop-app.exe");
         }
+        if (mode == Mode::YTMRs) {
+            const auto* slash = wcsrchr(image, L'\\');
+            return slash && !_wcsicmp(slash + 1, L"ytm-rs.exe");
+        }
         if (mode != Mode::Spotify) return false;
         const auto* slash = wcsrchr(image, L'\\');
         return slash && !_wcsicmp(slash + 1, L"Spotify.exe");
     }
 
     const wchar_t* processName() const {
-        return mode == Mode::YTMusicDesktop ? L"youtube-music-desktop-app.exe" : L"Spotify.exe";
+        if (mode == Mode::YTMusicDesktop) return L"youtube-music-desktop-app.exe";
+        if (mode == Mode::YTMRs) return L"ytm-rs.exe";
+        return L"Spotify.exe";
     }
 
-    bool isDesktopSource() const { return mode == Mode::Spotify || mode == Mode::YTMusicDesktop || mode == Mode::External; }
+    bool isDesktopSource() const {
+        return mode == Mode::Spotify || mode == Mode::YTMusicDesktop || mode == Mode::YTMRs || mode == Mode::External;
+    }
+
+    bool isYtmSource() const { return mode == Mode::YTMusicDesktop || mode == Mode::YTMRs; }
 };

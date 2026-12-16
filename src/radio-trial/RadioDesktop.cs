@@ -72,6 +72,9 @@ internal static class RadioDesktop {
             return session => SpotifyMetadataSource(session.SourceAppUserModelId);
         if (String.Equals(mode, "ytmdesktop", StringComparison.OrdinalIgnoreCase))
             return session => YTMusicMetadataSource(session.SourceAppUserModelId);
+        if (String.Equals(mode, "ytmrs", StringComparison.OrdinalIgnoreCase) ||
+            String.Equals(mode, "ytm-rs", StringComparison.OrdinalIgnoreCase))
+            return session => YTMRsMetadataSource(session.SourceAppUserModelId);
         if (!String.Equals(mode, "external", StringComparison.OrdinalIgnoreCase)) return session => false;
         var image = Option(folder, "Source", "ExecutablePath", "");
         var selected = Option(folder, "Source", "SessionId", "");
@@ -189,7 +192,7 @@ internal static class RadioDesktop {
                     if (session==null || view.ReadInt32(DeviceTransportOffset)!=device) continue;
                     var state=session.GetPlaybackInfo().PlaybackStatus;
                     if (initialTune && !entered) {
-                        // The existing YTMDesktop opt-in applies only to the first tune-in.
+                        // The YouTube Music opt-in applies only to the first tune-in.
                         if (autoPlayOnTune && (state==GlobalSystemMediaTransportControlsSessionPlaybackStatus.Paused ||
                                                state==GlobalSystemMediaTransportControlsSessionPlaybackStatus.Stopped))
                             Note(ChangePlayback(session,true,true) ? "Tune-in: play accepted." : "Tune-in: play not confirmed.");
@@ -237,6 +240,15 @@ internal static class RadioDesktop {
                app.StartsWith("com.squirrel.youtube_music_desktop_app", StringComparison.OrdinalIgnoreCase);
     }
 
+    static bool YTMRsMetadataSource(string id) {
+        if (String.IsNullOrWhiteSpace(id)) return false;
+        int slash = id.LastIndexOfAny(new[]{'\\','/'});
+        string app = id.Substring(slash + 1);
+        return String.Equals(app, "ytm-rs.exe", StringComparison.OrdinalIgnoreCase) ||
+               String.Equals(app, "ytm-rs", StringComparison.OrdinalIgnoreCase) ||
+               String.Equals(app, "ytm_rs", StringComparison.OrdinalIgnoreCase);
+    }
+
     static bool TryParseYTWindowTitle(string caption, out string title, out string artist) {
         title = artist = "";
         if (String.IsNullOrWhiteSpace(caption)) return false;
@@ -252,9 +264,28 @@ internal static class RadioDesktop {
         return title.Length > 0 && artist.Length > 0;
     }
 
-    static bool YTWindowTrack(out string title, out string artist) {
+    // ytm-rs sets its main window title to "Title - Artist", "Title" when the
+    // artist is empty, or "YT Music" while idle. It has no YTMDesktop suffix.
+    static bool TryParseYTMRsWindowTitle(string caption, out string title, out string artist) {
         title = artist = "";
-        string processName = "youtube-music-desktop-app";
+        if (String.IsNullOrWhiteSpace(caption)) return false;
+        string track = caption.Trim();
+        if (String.Equals(track, "YT Music", StringComparison.OrdinalIgnoreCase)) return false;
+        if (track.EndsWith(" | YTMDesktop", StringComparison.OrdinalIgnoreCase) ||
+            track.EndsWith(" | YTMDesktop - Miniplayer", StringComparison.OrdinalIgnoreCase)) return false;
+        int split = track.LastIndexOf(" - ", StringComparison.Ordinal);
+        if (split > 0 && split + 3 < track.Length) {
+            title = track.Substring(0, split).Trim();
+            artist = track.Substring(split + 3).Trim();
+        } else {
+            title = track;
+        }
+        return title.Length > 0;
+    }
+
+    static bool YTWindowTrack(bool ytmRs, out string title, out string artist) {
+        title = artist = "";
+        string processName = ytmRs ? "ytm-rs" : "youtube-music-desktop-app";
         Process[] players;
         try { players = Process.GetProcessesByName(processName); }
         catch { return false; }
@@ -262,7 +293,9 @@ internal static class RadioDesktop {
             foreach (var player in players) {
                 try {
                     string track, performer;
-                    if (!TryParseYTWindowTitle(player.MainWindowTitle,out track,out performer)) continue;
+                    bool parsed = ytmRs ? TryParseYTMRsWindowTitle(player.MainWindowTitle,out track,out performer)
+                                        : TryParseYTWindowTitle(player.MainWindowTitle,out track,out performer);
+                    if (!parsed) continue;
                     if (title.Length!=0 && (track!=title || performer!=artist)) {
                         title=artist="";
                         return false;
@@ -330,8 +363,8 @@ internal static class RadioDesktop {
             Opacity=read("Opacity",94,25,100), Seconds=read("DurationSeconds",6,1,30)};
     }
 
-    // YTMDesktop can advance its window caption while Windows still reports the previous track.
-    // A newly changed GSMTC pair always takes precedence over an older caption.
+    // YouTube Music apps can advance their window caption while Windows still reports the previous
+    // track. A newly changed GSMTC pair always takes precedence over an older caption.
     sealed class YTTrack {
         string lastTitle, lastArtist, windowTitle, windowArtist;
         bool useWindow;
@@ -339,7 +372,8 @@ internal static class RadioDesktop {
         internal void Resolve(ref string title, ref string artist, string captionTitle, string captionArtist) {
             bool mediaValid = !String.IsNullOrWhiteSpace(title);
             bool mediaChanged = mediaValid && (title != lastTitle || artist != lastArtist);
-            bool captionValid = !String.IsNullOrWhiteSpace(captionTitle) && !String.IsNullOrWhiteSpace(captionArtist);
+            // ytm-rs can report a title without an artist; YTMDesktop captions always include both.
+            bool captionValid = !String.IsNullOrWhiteSpace(captionTitle);
             bool captionChanged = captionValid && (captionTitle != windowTitle || captionArtist != windowArtist);
             if (mediaChanged) {
                 lastTitle = title;
@@ -365,13 +399,13 @@ internal static class RadioDesktop {
         return selected ? 350 : 2000;
     }
 
-    static void WatchYTWindow(string name, ManualResetEvent stop) {
+    static void WatchYTWindow(string name, ManualResetEvent stop, bool ytmRs) {
         using(var map=MemoryMappedFile.OpenExisting(name,MemoryMappedFileRights.ReadWrite))
         using(var view=map.CreateViewAccessor(0,Size,MemoryMappedFileAccess.ReadWrite)) {
             string lastTitle=null, lastArtist=null;
             do {
                 string title, artist;
-                if (YTWindowTrack(out title,out artist) && (title!=lastTitle || artist!=lastArtist)) {
+                if (YTWindowTrack(ytmRs,out title,out artist) && (title!=lastTitle || artist!=lastArtist)) {
                     Publish(view,title,artist);
                     lastTitle=title;
                     lastArtist=artist;
@@ -382,7 +416,8 @@ internal static class RadioDesktop {
 
     static void TrackWatcher(string name, ManualResetEvent stop, Func<GlobalSystemMediaTransportControlsSession,bool> filter,
                              bool renderCard, string sourceLabel, bool mediaNotices) {
-        bool ytm = String.Equals(sourceLabel,"YTMDesktop",StringComparison.OrdinalIgnoreCase);
+        bool ytmRs = String.Equals(sourceLabel,"ytm-rs",StringComparison.OrdinalIgnoreCase);
+        bool ytm = ytmRs || String.Equals(sourceLabel,"YTMDesktop",StringComparison.OrdinalIgnoreCase);
         var ytTrack = ytm ? new YTTrack() : null;
         try {
             using(var map=MemoryMappedFile.OpenExisting(name,MemoryMappedFileRights.ReadWrite))
@@ -432,7 +467,7 @@ internal static class RadioDesktop {
                             var session=candidates.OrderByDescending(item=>SessionPriority(item,current))
                                 .ThenByDescending(SessionUpdated).ThenByDescending(item=>Object.Equals(item,observed))
                                 .FirstOrDefault();
-                            // Ranking YTMDesktop sessions here only selects read-only metadata. Transport still requires a unique player.
+                            // Ranking YouTube Music sessions here only selects read-only metadata. Transport still requires a unique player.
                             if(!ytm && sourceLabel!="Spotify" && candidates.Count!=1)session=null;
                             string inventory=String.Format("total={0} matching={1}", available.Count,candidates.Count);
                             if(inventory!=previousInventory||!Object.Equals(session,observed)) {
@@ -474,7 +509,7 @@ internal static class RadioDesktop {
                             }
                             if (ytm) {
                                 string captionTitle, captionArtist;
-                                YTWindowTrack(out captionTitle,out captionArtist);
+                                YTWindowTrack(ytmRs,out captionTitle,out captionArtist);
                                 ytTrack.Resolve(ref title,ref artist,captionTitle,captionArtist);
                                 if (String.IsNullOrWhiteSpace(title)) continue;
                                 if (title==lastTitle && String.IsNullOrWhiteSpace(artist)) artist=lastArtist;
@@ -515,8 +550,8 @@ internal static class RadioDesktop {
         } catch(Exception e) {
             Note(sourceLabel+" metadata unavailable: "+e.GetBaseException().Message);
             if (ytm && !stop.WaitOne(0)) {
-                try { WatchYTWindow(name,stop); }
-                catch(Exception error) { Note("YTMDesktop window metadata unavailable: "+error.GetBaseException().Message); }
+                try { WatchYTWindow(name,stop,ytmRs); }
+                catch(Exception error) { Note(sourceLabel+" window metadata unavailable: "+error.GetBaseException().Message); }
             }
         }
     }
@@ -577,7 +612,18 @@ internal static class RadioDesktop {
             !TryParseYTWindowTitle("Track name - Performer | YTMDesktop", out ytmTitle, out ytmArtist) ||
             ytmTitle != "Track name" || ytmArtist != "Performer" ||
             !TryParseYTWindowTitle("Track name - Performer | YTMDesktop - Miniplayer", out ytmTitle, out ytmArtist) ||
-            TryParseYTWindowTitle("YouTube Music - Google Chrome", out ytmTitle, out ytmArtist)) return 17;
+            TryParseYTWindowTitle("YouTube Music - Google Chrome", out ytmTitle, out ytmArtist) ||
+            !YTMRsMetadataSource("ytm-rs.exe") || !YTMRsMetadataSource(@"C:\Games\YTM RS\ytm-rs.exe") ||
+            !YTMRsMetadataSource("ytm-rs") || !YTMRsMetadataSource("ytm_rs") ||
+            YTMRsMetadataSource("youtube-music-desktop-app.exe") || YTMRsMetadataSource("Chrome") ||
+            !TryParseYTMRsWindowTitle("Track name - Performer", out ytmTitle, out ytmArtist) ||
+            ytmTitle != "Track name" || ytmArtist != "Performer" ||
+            !TryParseYTMRsWindowTitle("Track - Remastered - Performer, Second", out ytmTitle, out ytmArtist) ||
+            ytmTitle != "Track - Remastered" || ytmArtist != "Performer, Second" ||
+            !TryParseYTMRsWindowTitle("Track name", out ytmTitle, out ytmArtist) ||
+            ytmTitle != "Track name" || ytmArtist != "" ||
+            TryParseYTMRsWindowTitle("YT Music", out ytmTitle, out ytmArtist) ||
+            TryParseYTMRsWindowTitle("Track | YTMDesktop", out ytmTitle, out ytmArtist)) return 18;
         if (ShouldResumePause(true,false,DeviceListening,false) ||
             ShouldResumePause(true,false,DeviceStopped,true) ||
             ShouldResumePause(true,true,DeviceListening,true) ||
@@ -595,6 +641,10 @@ internal static class RadioDesktop {
         ytmTitle="Third"; ytmArtist="C";
         yt.Resolve(ref ytmTitle,ref ytmArtist,"Second","B");
         if (ytmTitle!="Third" || ytmArtist!="C" || YTMetadataDelay(true,0)>=YTMetadataDelay(false,0)) return 24;
+        var ytSolo = new YTTrack();
+        ytmTitle=""; ytmArtist="";
+        ytSolo.Resolve(ref ytmTitle,ref ytmArtist,"Solo title","");
+        if (ytmTitle!="Solo title" || ytmArtist!="") return 27;
         using(var map=MemoryMappedFile.CreateNew(null,Size))
         using(var view=map.CreateViewAccessor()) {
             view.Write(8,1000UL);
@@ -679,15 +729,18 @@ internal static class RadioDesktop {
                             var transportReady=OpenTransportEvent(pid);
                             var filter=SessionFilter(folder);
                             string selectedSource = Option(folder,"Source","Mode","app");
+                            bool ytmDesktopMode = String.Equals(selectedSource,"ytmdesktop",StringComparison.OrdinalIgnoreCase);
+                            bool ytmRsMode = String.Equals(selectedSource,"ytmrs",StringComparison.OrdinalIgnoreCase) ||
+                                String.Equals(selectedSource,"ytm-rs",StringComparison.OrdinalIgnoreCase);
                             var metadata=new Thread(()=>TrackWatcher(name,stop,filter,card.Enabled,
                                 String.Equals(selectedSource,"external",StringComparison.OrdinalIgnoreCase) ?
                                 Path.GetFileNameWithoutExtension(Option(folder,"Source","ExecutablePath","")) :
-                                String.Equals(selectedSource,"ytmdesktop",StringComparison.OrdinalIgnoreCase) ? "YTMDesktop" : "Spotify",
+                                ytmDesktopMode ? "YTMDesktop" : ytmRsMode ? "ytm-rs" : "Spotify",
                                 Option(folder,"UI","MediaNotices","0")=="1"));
                             metadata.IsBackground=true;
                             metadata.Start();
-                            bool autoPlayOnTune = String.Equals(Option(folder,"Source","Mode","app"),"ytmdesktop",StringComparison.OrdinalIgnoreCase) &&
-                                Option(folder,"YTMDesktop","AutoPlayOnTune","0")=="1";
+                            bool autoPlayOnTune = (ytmDesktopMode && Option(folder,"YTMDesktop","AutoPlayOnTune","0")=="1") ||
+                                (ytmRsMode && Option(folder,"YTMRs","AutoPlayOnTune","0")=="1");
                             var pause=new Thread(()=>WatchGamePause(view,stop,transportReady,filter,autoPlayOnTune));
                             pause.IsBackground=true;
                             pause.Start();

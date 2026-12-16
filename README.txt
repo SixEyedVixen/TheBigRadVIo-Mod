@@ -4,7 +4,7 @@ Alex Guale Muñoz
 ESPAÑOL
 
 Spotify Radio utiliza la estación WKTT para reproducir Spotify de escritorio,
-YouTube Music mediante YTMDesktop y música local. El título y el artista se
+YouTube Music mediante YTMDesktop o ytm-rs y música local. El título y el artista se
 actualizan con la rueda abierta. La radio de vehículos conserva el audio
 espacial exterior de hasta 35 metros por defecto. Los auriculares del
 personaje reproducen en estéreo y los parlantes compatibles emiten desde el
@@ -19,6 +19,10 @@ un cargador explícitamente cuando ambos estén disponibles.
   alternativa que no se oiga físicamente. Mantén el runner en su salida normal.
 - YTMDesktop: utiliza la aplicación de escritorio sin silenciar y asígnala
   manualmente a una salida alternativa inaudible. No admite pestañas del navegador.
+- ytm-rs: utiliza la aplicación de escritorio ytm-rs con los controles
+  multimedia activos y sin silenciar; asígnala manualmente a una salida
+  alternativa inaudible. No admite pestañas del navegador. ytm-rs se obtiene
+  por separado y no está incluido en el instalador.
 - Música local: selecciona una carpeta. Media Foundation admite MP3, FLAC,
   WAV, M4A, AAC y WMA según los códecs disponibles. No necesita Internet,
   Spotify ni una salida alternativa.
@@ -39,7 +43,7 @@ los avisos en «Licencias» del instalador. Linux y Proton quedan pendientes.
 ENGLISH
 
 Spotify Radio uses the WKTT station for Spotify desktop, YouTube Music through
-YTMDesktop, and local music. The title and artist refresh while the wheel stays
+YTMDesktop or ytm-rs, and local music. The title and artist refresh while the wheel stays
 open. Vehicles retain positional exterior audio with a default range of
 35 meters. Headphones use stereo, and supported speakers play from the tuning
 position.
@@ -53,6 +57,9 @@ Choose the loader explicitly when both are available.
   physically inaudible output. Keep the runner on its normal output.
 - YTMDesktop: use the unmuted desktop app and manually assign it to an alternate,
   inaudible output. Browser tabs are unsupported.
+- ytm-rs: use the unmuted ytm-rs desktop app with media controls enabled and
+  manually assign it to an alternate, inaudible output. Browser tabs are
+  unsupported. ytm-rs is obtained separately and is not bundled with the installer.
 - Local music: choose a folder. Media Foundation can decode MP3, FLAC, WAV,
   M4A, AAC and WMA when the appropriate codec is available. No Internet,
   Spotify or alternate output is required.

@@ -30,13 +30,34 @@ vise_status_t VISE_CALL resolve(void*, vise_str_view_t, uint64_t*) { return VISE
 int main() {
     const AudioSource alternate{AudioSource::Mode::External, LR"(C:\Players\VLC\vlc.exe)"};
     const AudioSource ytm{AudioSource::Mode::YTMusicDesktop, {}};
+    const AudioSource ytmRs{AudioSource::Mode::YTMRs, {}};
     if (!alternate.matches(LR"(c:\players\vlc\vlc.exe)") ||
         alternate.matches(LR"(C:\Downloads\vlc.exe)") ||
         alternate.matches(LR"(C:\Players\Discord.exe)") ||
         !ytm.matches(LR"(C:\Program Files\YTMDesktop\youtube-music-desktop-app.exe)") ||
         ytm.matches(LR"(C:\Program Files\Browser\chrome.exe)") ||
         std::wcscmp(ytm.processName(), L"youtube-music-desktop-app.exe") ||
+        !ytmRs.matches(LR"(C:\Games\YTM RS\ytm-rs.exe)") ||
+        !ytmRs.matches(LR"(C:\other\YTM-RS.EXE)") ||
+        ytmRs.matches(LR"(C:\Games\YTM RS\youtube-music-desktop-app.exe)") ||
+        ytm.matches(LR"(C:\Games\YTM RS\ytm-rs.exe)") ||
+        std::wcscmp(ytmRs.processName(), L"ytm-rs.exe") ||
+        !ytmRs.isDesktopSource() || !ytmRs.isYtmSource() ||
         AudioSource{}.matches(LR"(C:\Players\chrome.exe)")) return 12;
+    wchar_t ini[MAX_PATH]{};
+    GetTempPathW(ARRAYSIZE(ini), ini);
+    std::wstring path = std::wstring(ini) + L"spotify-radio-source-" + std::to_wstring(GetCurrentProcessId()) + L".ini";
+    DeleteFileW(path.c_str());
+    auto loadedMode = [&](const wchar_t* value) {
+        WritePrivateProfileStringW(L"Source", L"Mode", value, path.c_str());
+        return AudioSource::load(path.c_str()).mode;
+    };
+    const bool modes = loadedMode(L"ytmrs") == AudioSource::Mode::YTMRs &&
+        loadedMode(L"YTM-RS") == AudioSource::Mode::YTMRs &&
+        loadedMode(L"ytmdesktop") == AudioSource::Mode::YTMusicDesktop &&
+        loadedMode(L"app") == AudioSource::Mode::Spotify;
+    DeleteFileW(path.c_str());
+    if (!modes) return 13;
     const HANDLE first = claimRadioProcess();
     if (!first || claimRadioProcess()) return 10;
     CloseHandle(first);

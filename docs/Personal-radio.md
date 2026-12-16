@@ -8,7 +8,7 @@ El commit local `667d12e` conserva el estado de volumen que el usuario confirmó
 | Radio portátil o parlante | Sigue la selección de WKTT del menú cuando el sintonizador del personaje está inactivo. Conserva la espera y la confirmación de una nueva selección. La coordenada se toma del personaje al sintonizar junto al parlante, igual que en el fork. |
 | Encendido y volumen | Lee los textos nativos de potencia y volumen, y el estilo de apagado. Los niveles bajo, medio y alto multiplican la ganancia exterior una sola vez por 0,30, 0,60 y 1,00. Un mando compatible puede aportar la pulsación de encendido como respaldo cuando el diálogo portátil es reciente. Se reconocen los textos ingleses del fork y las variantes españolas definidas en el parser. |
 | Posición y transición | El portátil usa la misma atenuación y paneo del mezclador espacial, con 35 m por defecto. Auriculares, portátil y coche se turnan en una sola voz. El mezclador aplica su transición existente al cambiar de fuente, incluso al pasar de estéreo directo a exterior posicional. |
-| Reproducción | La orden se entrega al auxiliar de la fuente elegida. Local pausa y reanuda su cola. Spotify y YTMDesktop actúan sobre su sesión multimedia identificada. YTMDesktop conserva su preferencia de reproducción automática al sintonizar. |
+| Reproducción | La orden se entrega al auxiliar de la fuente elegida. Local pausa y reanuda su cola. Spotify, YTMDesktop y ytm-rs actúan sobre su sesión multimedia identificada. YTMDesktop y ytm-rs conservan su preferencia de reproducción automática al sintonizar. |
 
 Los dispositivos personales usan el selector del juego. Un parlante sin ese selector no se identifica automáticamente. El punto de sonido portátil queda fijo al sintonizar y no sigue a un objeto que se mueve. Se mantienen los 35 m del coche al bajarse. El comportamiento de alpha.18 que pausa YTMDesktop y silencia el coche al salir queda fuera de esta integración porque cambiaría esa reproducción exterior.
 
@@ -17,7 +17,7 @@ El observador de potencia y volumen comparte los callbacks existentes de interfa
 ## Prueba en VODKA
 
 1. Cierra VODKA y su launcher. En el instalador experimental, elige **Actualizar** para el cargador que estás probando.
-2. Selecciona Spotify, YTMDesktop o música local como antes. Para que YTMDesktop arranque una sesión inicialmente pausada al sintonizar, activa su opción de reproducción automática en el instalador.
+2. Selecciona Spotify, YTMDesktop, ytm-rs o música local como antes. Para que YTMDesktop o ytm-rs arranquen una sesión inicialmente pausada al sintonizar, activa su opción de reproducción automática en el instalador.
 3. Con el personaje a pie, cambia de una estación de stock a Spotify Radio en **Headgear/Auriculares**. Comprueba estéreo y título/artista mientras cambia la pista. Para el portátil, párate junto a la radio o parlante, selecciona Spotify Radio en ese dispositivo y prueba encendido, apagado, los tres niveles y distancia.
 4. Acércate y aléjate del punto de sintonía, luego entra y sal de un vehículo. Comprueba que cada origen toma el relevo sin duplicar la música ni cambiar el volumen maestro. Haz la misma prueba con el otro cargador y guarda, si falla, el log del loader y los dos logs de Spotify Radio.
 

@@ -20,6 +20,10 @@ Instalar o actualizar
      Asígnala a una salida alternativa inaudible, distinta de la predeterminada,
      y pulsa Confirmar y probar. Una pestaña del navegador queda fuera de este
      flujo.
+   - ytm-rs: usa la aplicación de escritorio ytm-rs con los controles
+     multimedia activos y sin silenciar. Asígnala a una salida alternativa
+     inaudible, distinta de la predeterminada, y pulsa Confirmar y probar.
+     No admite pestañas del navegador.
    - Música local: elige una carpeta. Puedes incluir subcarpetas y reproducir
      en orden aleatorio. MP3, FLAC, WAV, M4A, AAC y WMA dependen de los códecs de
      Windows Media Foundation. Esta fuente funciona sin Internet y puede usar
@@ -45,9 +49,11 @@ Desinstalar y restaurar
 
 Requisitos y validación
 El instalador incluye su runtime. Usa Windows x64, recursos admitidos y un
-cargador ya instalado. Spotify y YTMDesktop requieren captura por proceso de
-WASAPI, disponible desde la compilación 20348 de Windows. Las tres fuentes se
-probaron con ViceHook y VISE en VODKA. Linux y Proton quedan pendientes.
+cargador ya instalado. Spotify, YTMDesktop y ytm-rs requieren captura por
+proceso de WASAPI, disponible desde la compilación 20348 de Windows. Spotify,
+YTMDesktop y música local se probaron con ViceHook y VISE en VODKA. ytm-rs es
+una aplicación externa que se obtiene por separado. Linux y Proton quedan
+pendientes.
 
 ENGLISH
 
@@ -69,6 +75,9 @@ Install or update
    - YTMDesktop: use the desktop app and keep it unmuted. Assign it to an
      inaudible output separate from the Windows default and click Confirm
      and test. Browser tabs are outside this setup.
+   - ytm-rs: use the ytm-rs desktop app with media controls enabled and keep
+     it unmuted. Assign it to an inaudible output separate from the Windows
+     default and click Confirm and test. Browser tabs are outside this setup.
    - Local Music: choose a folder. Shuffle and subfolders are optional.
      MP3, FLAC, WAV, M4A, AAC, and WMA support depends on Windows Media
      Foundation codecs. Local playback works offline on the normal output.
@@ -93,7 +102,8 @@ Uninstall and restore
 
 Requirements and validation
 Setup includes its runtime. Use Windows x64, supported resources, and a
-loader already installed. Spotify and YTMDesktop require WASAPI process
-loopback, available starting with Windows build 20348. All three sources
-were tested with ViceHook and VISE in VODKA. Linux and Proton support is
-deferred.
+loader already installed. Spotify, YTMDesktop and ytm-rs require WASAPI
+process loopback, available starting with Windows build 20348. Spotify,
+YTMDesktop and local music were tested with ViceHook and VISE in VODKA.
+ytm-rs is an external application obtained separately. Linux and Proton
+support is deferred.
