@@ -318,7 +318,7 @@ async function sourceArtwork(fixture) {
     fs.writeFileSync(texture, Buffer.concat([prefix, compressed, Buffer.alloc(pad), trailer]));
     const original = await digest(texture);
     const opts = await settings(fixture);
-    const names = {app:'SpotifyRadio.rgb',ytmdesktop:'YTMusicRadio.rgb',folder:'LocalMusicRadio.rgb'};
+    const names = {app:'SpotifyRadio.rgb',ytmdesktop:'YTMusicRadio.rgb',ytmrs:'YTMusicRadio.rgb',folder:'LocalMusicRadio.rgb'};
     opts.patchArtwork = (from, stage, mode) => prepareWkttLogo(from, path.join(project, 'assets', names[mode]), stage);
     const syntheticPatch = opts.patchResource;
     opts.patchResource = (item, stage) => item.name === resourceNames[1]
@@ -356,6 +356,8 @@ async function sourceArtwork(fixture) {
     const spotify = await check('app');
     await change('ytmdesktop');
     const youtube = await check('ytmdesktop');
+    await change('ytmrs');
+    assert.equal(await check('ytmrs'), youtube);
     await change('folder', music);
     const local = await check('folder');
     assert.equal(new Set([spotify, youtube, local]).size, 3);
@@ -674,10 +676,29 @@ else {
             assert.match(fs.readFileSync(ini, 'utf16le'), /MasterVolume=140/);
             assert.match(fs.readFileSync(ini, 'utf16le'), /RadioVolume=0\.42/);
             await withLock(layout.root, () => configureYtmPreferences(layout, true, true, () => {}, 135));
+            await withLock(layout.root, () => selectSource(layout, 'ytmrs', undefined, () => {}));
+            assert.match(fs.readFileSync(ini, 'utf16le'), /Mode=ytmrs/i);
+            await withLock(layout.root, () => configureYtmPreferences(layout, true, false, () => {}, 80));
+            await withLock(layout.root, () => configureYtmOptions(layout, '0,1,65', () => {}));
+            const ytmRsSaved = fs.readFileSync(ini, 'utf16le');
+            assert.match(ytmRsSaved, /\[YTMRs\][\s\S]*?MasterVolume=65/);
+            assert.match(ytmRsSaved, /\[YTMRs\][\s\S]*?AutoPlayOnTune=0/);
+            assert.match(ytmRsSaved, /\[YTMRs\][\s\S]*?Popups=1/);
+            assert.match(ytmRsSaved, /\[YTMDesktop\][\s\S]*?MasterVolume=135/);
+            assert.match(ytmRsSaved, /RadioVolume=0\.42/);
+            const ytmRsStatus = JSON.parse(spawnSync(process.execPath,
+                ['Install.mjs', 'status', layout.root], {encoding:'utf8'}).stdout);
+            assert.equal(ytmRsStatus.sourceMode, 'ytmrs');
+            assert.equal(ytmRsStatus.ytmAutoplay, false);
+            assert.equal(ytmRsStatus.ytmPopups, true);
+            assert.equal(ytmRsStatus.ytmMasterVolume, 65);
+            assert.equal(ytmRsStatus.artworkMode, 'ytmrs');
+            await assert.rejects(configureYtmOptions(layout, '1,1,201', () => {}), /Invalid ytm-rs preference/);
             await withLock(layout.root, () => selectSource(layout, 'app', undefined, () => {}));
             const backToSpotify = fs.readFileSync(ini, 'utf16le');
             assert.match(backToSpotify, /Mode=app/i);
             assert.match(backToSpotify, /MasterVolume=135/);
+            assert.match(backToSpotify, /\[YTMRs\][\s\S]*?MasterVolume=65/);
             assert.match(backToSpotify, /RadioVolume=0\.42/);
             await withLock(layout.root, () => selectSource(layout, 'folder', undefined, () => {}));
             const folderIni = fs.readFileSync(ini);
@@ -686,6 +707,13 @@ else {
             assert.match(folderText, /MasterVolume=135/);
             assert.match(folderText, /AutoPlayOnTune=1/);
             assert.match(folderText, /Popups=1/);
+            assert.match(folderText, /\[YTMRs\][\s\S]*?MasterVolume=65/);
+            fs.writeFileSync(ini, Buffer.from(folderText.replace('Mode=folder', 'Mode=ytm-rs'), 'utf16le'));
+            const aliasStatus = JSON.parse(spawnSync(process.execPath,
+                ['Install.mjs', 'status', layout.root], {encoding:'utf8'}).stdout);
+            assert.equal(aliasStatus.sourceMode, 'ytmrs');
+            assert.equal(aliasStatus.ytmMasterVolume, 65);
+            fs.writeFileSync(ini, folderIni);
             await assert.rejects(withLock(layout.root, () => selectSource(layout, 'app', undefined, () => {
                 throw new Error('Runner started while switching source');
             })), /Runner started/);

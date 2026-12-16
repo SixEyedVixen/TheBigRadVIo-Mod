@@ -23,7 +23,7 @@ const stationArtwork = {
     previous: '913340f6b74602446485e6237b02117a074008d1586bc837184d1ed1bfdfc779',
     current: '979f75acce4dc7c46065b3e819d44b44b6041496deb885fdf8ec368a8fe5d512',
 };
-const artworkFiles = Object.freeze({app: 'SpotifyRadio.rgb', ytmdesktop: 'YTMusicRadio.rgb', folder: 'LocalMusicRadio.rgb'});
+const artworkFiles = Object.freeze({app: 'SpotifyRadio.rgb', ytmdesktop: 'YTMusicRadio.rgb', ytmrs: 'YTMusicRadio.rgb', folder: 'LocalMusicRadio.rgb'});
 const artworkMode = mode => Object.hasOwn(artworkFiles, mode) ? mode : 'app';
 const artworkDeferred = 'The source was saved. The shared game artwork was kept because other runners may use it.';
 const artworkChanged = 'Updated the station artwork and preserved the original backup.';
@@ -655,8 +655,9 @@ function readSourceSettings(ini) {
     const source = start < 0 ? [] : lines.slice(start + 1, end);
     const value = pattern => source.find(line => pattern.test(line))
         ?.replace(/^[^=]*=/, '').trim().replace(/^(['"])(.*)\1$/, '$2');
-    const mode = (value(/^\s*Mode\s*=/i) ?? 'app').toLowerCase();
-    return {original, lines, eol, start, end, source, mode: mode === 'spotify' ? 'app' : mode,
+    const rawMode = (value(/^\s*Mode\s*=/i) ?? 'app').toLowerCase();
+    const mode = rawMode === 'spotify' ? 'app' : rawMode === 'ytm-rs' ? 'ytmrs' : rawMode;
+    return {original, lines, eol, start, end, source, mode,
         folder: value(/^\s*Folder\s*=/i) ?? ''};
 }
 
@@ -678,7 +679,8 @@ export async function configureSource(layout, mode, folder, beforeCommit = () =>
 } = {}) {
     assert(!layout.pending, 'Recover the previous setup operation first.');
     assert(layout.manifest, 'Install Spotify Radio first.');
-    assert(mode === 'app' || mode === 'folder' || mode === 'ytmdesktop', 'Choose Spotify, local music or YTMDesktop.');
+    assert(mode === 'app' || mode === 'folder' || mode === 'ytmdesktop' || mode === 'ytmrs',
+        'Choose Spotify, local music, YTMDesktop or ytm-rs.');
     assert(folder == null || mode === 'folder', 'A music folder can only be selected in local music mode.');
     verifyLayout(layout);
     const ini = path.join(layout.mods, config);
@@ -765,22 +767,30 @@ export async function configureMusicFolder(layout, folder, beforeCommit, options
     return configureSource(layout, 'folder', folder, beforeCommit, options);
 }
 
+const ytmPreferenceSources = Object.freeze({
+    ytmdesktop: {name: 'YTMDesktop', section: 'YTMDesktop'},
+    ytmrs: {name: 'ytm-rs', section: 'YTMRs'},
+});
+
 export async function configureYtmPreferences(layout, autoplay, popups, beforeCommit = () => requireStopped(layout.root), masterVolume = null) {
     assert(!layout.pending, 'Recover the previous setup operation first.');
     assert(layout.manifest, 'Install Spotify Radio first.');
     verifyLayout(layout);
     const ini = path.join(layout.mods, config);
     const settings = readSourceSettings(ini);
-    assert(settings.mode === 'ytmdesktop', 'Select YTMDesktop before changing its preferences.');
+    const source = ytmPreferenceSources[settings.mode];
+    assert(source, 'Select YTMDesktop or ytm-rs before changing its preferences.');
     const {original, lines, eol} = settings;
     const values = {AutoPlayOnTune: autoplay ? '1' : '0', Popups: popups ? '1' : '0'};
     if (masterVolume != null) {
-        assert(Number.isInteger(masterVolume) && masterVolume >= 0 && masterVolume <= 200, 'YTMDesktop master volume must be between 0 and 200 percent.');
+        assert(Number.isInteger(masterVolume) && masterVolume >= 0 && masterVolume <= 200,
+            `${source.name} master volume must be between 0 and 200 percent.`);
         values.MasterVolume = String(masterVolume);
     }
-    const start = lines.findIndex(line => /^\s*\[YTMDesktop\]\s*$/i.test(line));
+    const sectionPattern = new RegExp(`^\\s*\\[${source.section}\\]\\s*$`, 'i');
+    const start = lines.findIndex(line => sectionPattern.test(line));
     if (start < 0) {
-        lines.push('', '[YTMDesktop]', ...Object.entries(values).map(([key, value]) => `${key}=${value}`));
+        lines.push('', `[${source.section}]`, ...Object.entries(values).map(([key, value]) => `${key}=${value}`));
     } else {
         let end = start + 1;
         while (end < lines.length && !/^\s*\[/.test(lines[end])) ++end;
@@ -797,16 +807,21 @@ export async function configureYtmPreferences(layout, autoplay, popups, beforeCo
     transaction.move(stage, ini, hashText(updated));
     await transaction.execute(() => fs.writeFileSync(stage, updated, {flag: 'wx'}), () => {
         beforeCommit();
-        assert(fs.readFileSync(ini).equals(original), 'SpotifyRadio.ini changed while saving YTMDesktop preferences.');
+        assert(fs.readFileSync(ini).equals(original), `SpotifyRadio.ini changed while saving ${source.name} preferences.`);
     });
 }
 
 export async function configureYtmOptions(layout, input, beforeCommit) {
     const values = String(input ?? '').split(',');
+    let source = 'YTMDesktop';
+    try {
+        const settings = readSourceSettings(path.join(layout.mods, config));
+        if (settings.mode === 'ytmrs') source = 'ytm-rs';
+    } catch { /* Preserve the legacy validation message for unreadable settings. */ }
     assert((values.length === 2 || values.length === 3) &&
         values.slice(0, 2).every(value => value === '0' || value === '1') &&
         (values.length === 2 || /^\d{1,3}$/.test(values[2]) && Number(values[2]) <= 200),
-        'Invalid YTMDesktop preference values.');
+        `Invalid ${source} preference values.`);
     const volume = values.length === 3 ? Number(values[2]) : null;
     return configureYtmPreferences(layout, values[0] === '1', values[1] === '1', beforeCommit, volume);
 }
@@ -829,7 +844,9 @@ async function main() {
                 const settings = readSourceSettings(ini);
                 sourceMode = settings.mode;
                 musicFolder = existingMusicFolder(settings.folder);
-                const section = settings.lines.findIndex(line => /^\s*\[YTMDesktop\]\s*$/i.test(line));
+                const preferenceSection = settings.mode === 'ytmrs' ? 'YTMRs' : 'YTMDesktop';
+                const sectionPattern = new RegExp(`^\\s*\\[${preferenceSection}\\]\\s*$`, 'i');
+                const section = settings.lines.findIndex(line => sectionPattern.test(line));
                 const end = section < 0 ? section : settings.lines.findIndex((line, i) => i > section && /^\s*\[/.test(line));
                 const values = section < 0 ? [] : settings.lines.slice(section + 1, end < 0 ? undefined : end);
                 const enabled = key => values.some(line => new RegExp(`^\\s*${key}\\s*=\\s*1\\s*(?:;.*)?$`, 'i').test(line));
@@ -888,7 +905,7 @@ async function main() {
         const sourceChange = action === 'folder' || action === 'source';
         if (action === 'ytm-options') {
             await configureYtmOptions(current, gameArg);
-            console.log('YTMDesktop preferences saved.');
+            console.log(`${readSourceSettings(path.join(current.mods, config)).mode === 'ytmrs' ? 'ytm-rs' : 'YTMDesktop'} preferences saved.`);
             return;
         }
         const target = current.pending || current.manifest?.game ||
@@ -948,7 +965,11 @@ async function main() {
                     ? await configureMusicFolder(layout, gameArg, undefined, options)
                     : await configureSource(layout, gameArg, undefined, undefined, options);
                 if (selected) console.log(selected);
-                else console.log(gameArg === 'ytmdesktop' ? 'YTMDesktop selected.' : 'Spotify desktop selected.');
+                else {
+                    const savedMode = readSourceSettings(path.join(current.mods, config)).mode;
+                    console.log(savedMode === 'ytmdesktop' ? 'YTMDesktop selected.' :
+                        savedMode === 'ytmrs' ? 'ytm-rs selected.' : 'Spotify desktop selected.');
+                }
                 for (const message of artwork) console.log(message);
                 return;
             }

@@ -20,7 +20,7 @@ public:
 
     explicit AudioRouting(const wchar_t* settings, bool recover = true) : source_(AudioSource::load(settings)) {
         wchar_t value[512]{};
-        const wchar_t* section = source_.mode == AudioSource::Mode::YTMusicDesktop ? L"YTMDesktop" : L"AudioRouting";
+        const wchar_t* section = sectionFor(source_.mode);
         GetPrivateProfileStringW(section, L"SilentEndpointId", L"", value, ARRAYSIZE(value), settings);
         manualSink_ = value;
         GetPrivateProfileStringW(section, L"OutputEndpointId", L"", value, ARRAYSIZE(value), settings);
@@ -39,6 +39,7 @@ public:
     const AudioSource& source() const { return source_; }
     const wchar_t* sourceLabel() const {
         return source_.mode == AudioSource::Mode::YTMusicDesktop ? L"YTMDesktop" :
+               source_.mode == AudioSource::Mode::YTMRs ? L"ytm-rs" :
                source_.mode == AudioSource::Mode::External ? L"external player" : L"Spotify";
     }
 
@@ -87,7 +88,7 @@ public:
             return false;
         }
         // Write approval last. Until it succeeds, the normal mute check applies.
-        const wchar_t* section = source_.mode == AudioSource::Mode::YTMusicDesktop ? L"YTMDesktop" : L"AudioRouting";
+        const wchar_t* section = sectionFor(source_.mode);
         if (!WritePrivateProfileStringW(section, L"ConfirmSilentEndpoint", L"0", settings) ||
             !WritePrivateProfileStringW(section, L"SilentEndpointId", state.observedAlternative.c_str(), settings) ||
             !WritePrivateProfileStringW(section, L"ConfirmSilentEndpoint", L"1", settings)) {
@@ -236,7 +237,8 @@ public:
         if (!changed_) {
             DeleteFileW(journal_.c_str());
         } else if (!reportedRecovery_) {
-            std::printf("Spotify route restoration pending. Recovery can resume once Spotify is running again.\n");
+            std::printf("%ls route restoration pending. Recovery can resume once the selected app is running again.\n",
+                        sourceLabel());
             reportedRecovery_ = true;
         }
         return !changed_;
@@ -259,6 +261,10 @@ public:
 
 private:
     AudioSource source_;
+    static const wchar_t* sectionFor(AudioSource::Mode mode) {
+        return mode == AudioSource::Mode::YTMusicDesktop ? L"YTMDesktop" :
+               mode == AudioSource::Mode::YTMRs ? L"YTMRs" : L"AudioRouting";
+    }
     static std::wstring policyEndpoint(const std::wstring& endpoint) {
         return LR"(\\?\SWD#MMDEVAPI#)" + endpoint + L"#{e6327cad-dcec-4949-ae8a-991e976a79d2}";
     }
@@ -288,7 +294,7 @@ private:
         const unsigned roles = GetPrivateProfileIntW(section, L"Roles", 0, journal_.c_str());
         if (image_.empty() || target_.empty() || !roles || roles > 3) {
             recoveryInvalid_ = true;
-            std::printf("Spotify route recovery data is incomplete. Automatic routing is disabled.\n");
+            std::printf("%ls route recovery data is incomplete. Automatic routing is disabled.\n", sourceLabel());
             return;
         }
         changed_ = roles;

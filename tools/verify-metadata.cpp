@@ -428,6 +428,7 @@ void verifySourceNames() {
     const Source sources[]{
         {L"\ufeff[Source]\r\nMode=app\r\n", "Spotify Radio"},
         {L"\ufeff[Source]\r\nMode=ytmdesktop\r\n", "YT Music Radio"},
+        {L"\ufeff[Source]\r\nMode=ytmrs\r\n", "YT Music Radio"},
         {L"\ufeff[Source]\r\nMode=folder\r\n", "Local Music Radio"},
     };
     // English, Brazilian Portuguese, simplified Chinese, traditional Chinese,
@@ -537,5 +538,5 @@ int main() {
     verifyNativeStationRecognition();
     verifyPortableObserver();
     verifySourceNames();
-    std::puts("Native metadata PASS: 13 locale entries, three names from the installer INI, automatic and manual metadata changes, widget rebuilds, station isolation and ordered Text/RawText.");
+    std::puts("Native metadata PASS: 13 locale entries, source names from the installer INI, automatic and manual metadata changes, widget rebuilds, station isolation and ordered Text/RawText.");
 }

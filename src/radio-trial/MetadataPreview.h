@@ -19,7 +19,7 @@ std::atomic<const char*> brandedLabel{spotifyLabel};
 
 void setStationSource(AudioSource::Mode mode) {
     const char* name = spotifyLabel;
-    if (mode == AudioSource::Mode::YTMusicDesktop) name = ytmLabel;
+    if (mode == AudioSource::Mode::YTMusicDesktop || mode == AudioSource::Mode::YTMRs) name = ytmLabel;
     else if (mode == AudioSource::Mode::Folder) name = localLabel;
     brandedLabel.store(name, std::memory_order_relaxed);
 }

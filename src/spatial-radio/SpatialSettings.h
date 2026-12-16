@@ -21,7 +21,9 @@ inline float profileNumber(const wchar_t* file, const wchar_t* section, const wc
 }
 
 struct RadioVolumeSetting {
-    explicit RadioVolumeSetting(AudioSource::Mode mode) : percent(mode == AudioSource::Mode::YTMusicDesktop) {}
+    explicit RadioVolumeSetting(AudioSource::Mode mode)
+        : percent(mode == AudioSource::Mode::YTMusicDesktop || mode == AudioSource::Mode::YTMRs),
+          ytmRs(mode == AudioSource::Mode::YTMRs) {}
 
     float read(const wchar_t* ini) const {
         const float units = percent ? 100.0f : 1.0f;
@@ -39,10 +41,11 @@ struct RadioVolumeSetting {
     }
 
 private:
-    const wchar_t* section() const { return percent ? L"YTMDesktop" : L"Spatial"; }
+    const wchar_t* section() const { return ytmRs ? L"YTMRs" : percent ? L"YTMDesktop" : L"Spatial"; }
     const wchar_t* key() const { return percent ? L"MasterVolume" : L"RadioVolume"; }
     float limit() const { return percent ? 2.0f : 1.0f; }
     bool percent;
+    bool ytmRs;
 };
 
 struct SpatialSettings {

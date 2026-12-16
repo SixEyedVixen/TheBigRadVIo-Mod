@@ -77,8 +77,10 @@ static void verifyGainParity(const std::wstring& root) {
     };
     write(L"Spatial", L"RadioVolume", L"0.75");
     write(L"YTMDesktop", L"MasterVolume", L"75 ; numeric percent");
+    write(L"YTMRs", L"MasterVolume", L"75");
     const auto almostEqual = [](float a, float b) { return std::abs(a - b) < 0.00001f; };
-    for (const auto source : {AudioSource::Mode::Spotify, AudioSource::Mode::YTMusicDesktop, AudioSource::Mode::Folder}) {
+    for (const auto source : {AudioSource::Mode::Spotify, AudioSource::Mode::YTMusicDesktop,
+                              AudioSource::Mode::YTMRs, AudioSource::Mode::Folder}) {
         const auto settings = SpatialSettings::load(ini.c_str(), source);
         assert(almostEqual(settings.radioVolume, 0.75f) && settings.range == 35.0f);
         const unsigned frames = source == AudioSource::Mode::Folder ? 882 : 441;
@@ -125,17 +127,28 @@ static void verifyGainParity(const std::wstring& root) {
             static_cast<int>(source), 10 * std::log10(sumVise / sumVice), peak, maxBoundary);
     }
     const RadioVolumeSetting desktop(AudioSource::Mode::Spotify), ytm(AudioSource::Mode::YTMusicDesktop);
+    const RadioVolumeSetting ytmRs(AudioSource::Mode::YTMRs);
     std::atomic<float> volume{desktop.read(ini.c_str())};
     desktop.adjust(ini.c_str(), 0.05f, volume);
     assert(almostEqual(volume.load(), 0.8f) && almostEqual(desktop.read(ini.c_str()), 0.8f));
-    assert(almostEqual(ytm.read(ini.c_str()), 0.75f));
+    assert(almostEqual(ytm.read(ini.c_str()), 0.75f) && almostEqual(ytmRs.read(ini.c_str()), 0.75f));
     volume.store(ytm.read(ini.c_str()));
     ytm.adjust(ini.c_str(), 0.05f, volume);
     assert(almostEqual(volume.load(), 0.8f) && almostEqual(ytm.read(ini.c_str()), 0.8f));
+    assert(almostEqual(ytmRs.read(ini.c_str()), 0.75f));
+    volume.store(ytmRs.read(ini.c_str()));
+    ytmRs.adjust(ini.c_str(), 0.05f, volume);
+    assert(almostEqual(volume.load(), 0.8f) && almostEqual(ytmRs.read(ini.c_str()), 0.8f));
+    assert(almostEqual(ytm.read(ini.c_str()), 0.8f));
     write(L"YTMDesktop", L"MasterVolume", L"150");
-    assert(almostEqual(ytm.read(ini.c_str()), 1.5f) && almostEqual(desktop.read(ini.c_str()), 0.8f));
+    assert(almostEqual(ytm.read(ini.c_str()), 1.5f) && almostEqual(ytmRs.read(ini.c_str()), 0.8f) &&
+           almostEqual(desktop.read(ini.c_str()), 0.8f));
     write(L"YTMDesktop", L"MasterVolume", L"202");
-    assert(ytm.read(ini.c_str()) == 2.0f);
+    assert(ytm.read(ini.c_str()) == 2.0f && almostEqual(ytmRs.read(ini.c_str()), 0.8f));
+    write(L"YTMRs", L"MasterVolume", L"202");
+    assert(ytmRs.read(ini.c_str()) == 2.0f);
+    write(L"YTMRs", L"MasterVolume", L"75");
+    write(L"YTMDesktop", L"MasterVolume", L"75");
     write(L"Spatial", L"InteriorVolume", L"2.0");
     write(L"Spatial", L"TargetRms", L"0");
     const auto boosted = SpatialSettings::load(ini.c_str(), AudioSource::Mode::YTMusicDesktop);
