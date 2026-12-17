@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.1-ytmrs.2
+
+- Fix the station staying named WKTT with no sound once the game has more than 22 radio stations unlocked. The mod now accepts 22 or more and looks up the position of WKTT instead of assuming index 20.
+- Log what the mod is waiting for (station count, unlocked count, active station) and why registration was refused.
+
 ## 2.0.1-ytmrs.1
 
 - Add an opt-in **ytm-rs** source (`Mode=ytmrs`, alias `ytm-rs`) for the separately installed `ytm-rs` desktop app. Add ytm-rs to the installer source selector and use the YT Music Radio station name and artwork.

@@ -139,6 +139,7 @@ jobs:
             "## Highlights"
             "- Based on [alexguale0508/LARP-SpotifyRadio](https://github.com/alexguale0508/LARP-SpotifyRadio) v2.0.1"
             "- Adds opt-in **ytm-rs** desktop audio source (``Mode=ytmrs`` / ``ytm-rs``) with ``[YTMRs]`` volume, autoplay, popups, WASAPI capture, and GSMTC + window-title metadata"
+            "- Fixes the radio staying **WKTT** with no sound when more than 22 stations are unlocked"
             "- Updated **YT Music Radio** wheel icon using the ``ytm-rs`` logo"
             "- Compatible with both upstream VODKA and the custom VODKA gyro-weather fork"
             ""

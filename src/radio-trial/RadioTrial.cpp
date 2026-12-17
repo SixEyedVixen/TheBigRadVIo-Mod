@@ -43,7 +43,7 @@ HANDLE stopEvent = nullptr;
 bool stationInstalled = false;
 constexpr uint32_t xboxBuild = 1794606036;
 constexpr uint32_t spotifyKey = 0x8aa15692; // WKTT
-constexpr uint32_t spotifyIndex = 20;
+uint32_t spotifyIndex = 20; // WKTT position; looked up again before registration
 uintptr_t replacementStation = 0;
 constexpr uint32_t templateKey = 0xc774fde1;
 constexpr uint32_t templateCategory = 0x10;
@@ -188,7 +188,7 @@ bool replaceWktt(uintptr_t base, uintptr_t manager) {
         return false;
     }
     if (!read(manager + tableCountOffset, total) || total != stockCount ||
-        !read(manager + unlockedOffset, unlocked) || unlocked != stockUnlocked) {
+        !read(manager + unlockedOffset, unlocked) || unlocked < stockUnlocked || unlocked > total) {
         logLine("[RadioTrial] Station counts changed while entering the native lock.");
         return false;
     }
@@ -204,7 +204,7 @@ bool replaceWktt(uintptr_t base, uintptr_t manager) {
         uintptr_t data = 0;
         MetadataHeader header{};
         if (!stations[i] || !readHeader(stations[i], data, header) || (header.key == spotifyKey) != (i == spotifyIndex) ||
-            (i < unlocked && (header.flags & categoryMask) != 0)) {
+            (i < stockUnlocked && (header.flags & categoryMask) != 0)) {
             char detail[160]{};
             std::snprintf(detail, sizeof(detail),
                 "[RadioTrial] Registry identity/category check failed: index=%u key=%08x flags=%08x.",
@@ -221,7 +221,13 @@ bool replaceWktt(uintptr_t base, uintptr_t manager) {
             }
         }
     }
-    if (!templateAddress || order != 22000) return false;
+    if (!templateAddress || order != 22000) {
+        char detail[160]{};
+        std::snprintf(detail, sizeof(detail), "[RadioTrial] Template found=%d, WKTT order=%u (need 22000).",
+            templateAddress != 0, order);
+        logLine(detail);
+        return false;
+    }
 
     // Keep our descriptor alive until process exit, including after script reload.
     void* metadata = VirtualAlloc(nullptr, descriptor.size(), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
@@ -409,18 +415,37 @@ void trial() {
                                                : "[RadioSpatial] A dialogue or cinematic signal is unavailable.");
 
     logLine("[RadioTrial] Armed. Waiting for the original registry and no active station.");
+    std::array<uint32_t, 3> lastSeen{UINT32_MAX - 1, UINT32_MAX - 1, UINT32_MAX - 1};
     while (!radioStopping.load()) {
         uintptr_t manager = 0;
         uint32_t total = 0;
         if (read(base + managerGlobal, manager) && manager &&
-            read(manager + tableCountOffset, total) && total == stockCount &&
-            call(countNative) == stockUnlocked && call(indexNative) == noStation) {
-            if (selectedName(spotifyIndex) != spotifyKey || !replaceWktt(base, manager)) {
-                logLine("[RadioTrial] Registration refused; no entry published.");
-                return;
+            read(manager + tableCountOffset, total) && total != 0) {
+            const std::array<uint32_t, 3> seen{total, call(countNative), call(indexNative)};
+            if (seen != lastSeen) {
+                char waiting[160]{};
+                std::snprintf(waiting, sizeof(waiting),
+                    "[RadioTrial] Waiting: stations=%u (need %u) unlocked=%u (need %u or more) active=%u (need %u).",
+                    seen[0], stockCount, seen[1], stockUnlocked, seen[2], noStation);
+                logLine(waiting);
+                lastSeen = seen;
             }
-            stationInstalled = true;
-            break;
+            if (seen[0] == stockCount && seen[1] >= stockUnlocked && seen[1] <= stockCount && seen[2] == noStation) {
+                uint32_t found = noStation;
+                for (uint32_t i = 0; i < seen[1]; ++i) {
+                    if (selectedName(i) == spotifyKey) { found = i; break; }
+                }
+                char where[128]{};
+                std::snprintf(where, sizeof(where), "[RadioTrial] WKTT found at index %u (%u = not found).", found, noStation);
+                logLine(where);
+                if (found != noStation) spotifyIndex = found;
+                if (found == noStation || !replaceWktt(base, manager)) {
+                    logLine("[RadioTrial] Registration refused; no entry published.");
+                    return;
+                }
+                stationInstalled = true;
+                break;
+            }
         }
         scriptWait(250);
     }
