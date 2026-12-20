@@ -539,6 +539,19 @@ void trial() {
             metadata_native::tick();
             selectorUiAvailable = metadata_native::ready();
         }
+        // Stations can unlock or lock mid-session, which moves WKTT in the list.
+        if (selectedName(spotifyIndex) != spotifyKey) {
+            const uint32_t unlockedNow = call(countNative);
+            for (uint32_t i = 0; i < unlockedNow && i < stockCount; ++i) {
+                if (selectedName(i) != spotifyKey) continue;
+                char moved[128]{};
+                std::snprintf(moved, sizeof(moved), "[RadioTrial] WKTT moved from index %u to %u (unlocked=%u).",
+                    spotifyIndex, i, unlockedNow);
+                logLine(moved);
+                spotifyIndex = i;
+                break;
+            }
+        }
         const uint32_t index = call(indexNative);
         const bool selected = index == spotifyIndex && selectedName(index) == spotifyKey;
         if (nativeBackendActive && bridge) {
