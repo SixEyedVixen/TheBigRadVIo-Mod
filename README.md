@@ -1,69 +1,127 @@
-# Spotify Radio (VODKA Fork)
+# TheBigRadVIo
 
-> Fork of [alexguale0508/LARP-SpotifyRadio](https://github.com/alexguale0508/LARP-SpotifyRadio) (v2.0.1) adding opt-in **[ytm-rs](docs/ytm-rs-integration.md)** support on top of the v2.0.1 baseline, compatible with **VODKA** (upstream and custom gyro-weather fork), **Larp More Better** (`v0.6.3`), and **Tequila** (`main`).
+Custom in-game radio mod for **GTA VI** (Xbox Series build `1.0.2.1`) on **VODKA**, **Larp More Better** (`v0.6.3`), and **Tequila** (`main`). Replaces the **WKTT** radio slot with **Spotify**, **YouTube Music** (`ytm-rs` or **YTMDesktop**), or **local music** — complete with native radio-wheel metadata, spatial audio, headphones, portable speakers, traffic radio, live settings, and full controller support.
 
-Spotify Radio is a Windows mod that brings your music to the game's radio wheel. It uses the WKTT station slot and supports Spotify desktop, YouTube Music through YTMDesktop or ytm-rs, and local files. Spotify, YTMDesktop and local music were tested in VODKA with both ViceHook and VISE. The maintainer confirmed the headphone switching and radio-wheel control fixes in-game.
+> Fork of [alexguale0508/LARP-SpotifyRadio](https://github.com/alexguale0508/LARP-SpotifyRadio) (`v2.0.1`), extended with `ytm-rs` support, the `2.1.0` feature suite, and `Larp More Better` / `Tequila` compatibility.
 
-[Instalación en español / Installation in English](INSTALL.txt) · [Releases](https://github.com/SixEyedVixen/TheBigRadVIo-Mod/releases) · [ytm-rs integration](docs/ytm-rs-integration.md) · [Changelog](CHANGELOG.md) · [Credits and licenses](CREDITS.md)
+[Download Latest Release](https://github.com/SixEyedVixen/TheBigRadVIo-Mod/releases/latest) · [Install Guide (EN/ES)](INSTALL.txt) · [Changelog](CHANGELOG.md) · [ytm-rs Guide](docs/ytm-rs-integration.md) · [Credits & Licenses](CREDITS.md)
 
-## What’s new
+---
 
-- **Larp More Better & Tequila support (`2.1.0-ytmrs.2`).** `SpotifyRadioSetup.exe` and `Install.mjs` now recognize `tequila.exe` alongside `larp.exe`, `vodka.exe`, and `game_scarlett_master.exe` (and block installs while `tequila` / `tequila-launcher` is running). Verified compatible with build `1.0.2.1` (`1794606036`, `0x0B06D000`) on VODKA, Larp More Better (`v0.6.3`), and Tequila (`main`).
-- **2.1.0.** A tray icon opens a settings window, and changes to `SpotifyRadio.ini` apply while you play. Volume Mixer muting replaces the inaudible-output setup when no `SilentEndpointId` is saved; optional player auto-launch; source switching on the wheel; controller presets with DualSense and DualShock 4; seek, repeat and shuffle; ReplayGain and cached loudness; MP4 and OGG; auto-tune, double-tap exit and traffic radio; custom station name and `logo.png`; a small HUD; a daily update check. See the [changelog](CHANGELOG.md) for settings.
-- **Native track information.** The current title and artist refresh in the original radio wheel while it stays open, including manual track changes and automatic track advances. The optional media card and notifications can be configured independently.
-- **Vehicle radio and personal devices.** Listen in a vehicle, through the character’s in-game headphones or AirPods, or through a supported portable radio or speaker. Headphones use stereo. A portable speaker plays from the position where you tuned it and offers power and three volume levels through the game interface.
-- **Shared spatial audio.** ViceHook and VISE use the same gain, normalization and spatial mixing path. The default exterior range is 35 m. Vehicle, headphone and portable playback share one output voice with smooth transitions.
-- **ytm-rs source.** Select **ytm-rs** in the installer to use the separately installed `ytm-rs` desktop app. It reads the app's Windows media session and window title, uses the `ytm-rs` **YT Music Radio** station artwork, and keeps its own `[YTMRs]` volume, autoplay and popup settings. Neither `ytm-rs` nor VODKA needs to be modified.
-- **Source and audio settings.** Change sources and select a music folder through the installer. YTMDesktop and ytm-rs each have separate volume, optional autoplay and notifications. Spotify and local music share the radio master level in `SpotifyRadio.ini`.
-- **Source-specific artwork and names.** Set the source in the installer with the runner closed to apply Spotify Radio, YT Music Radio, or Local Music Radio. Runners that share game resources can keep a common logo.
-- **Receiver and control fixes.** Switching away on headphones silences our music without pausing the source. Confirmed power-off can pause playback, and the mod resumes only playback it paused. Portable Low, Medium, and Loud settings change gain while the track keeps playing.
-- **Bilingual setup.** The English/Spanish installer remembers validated paths and explicitly selects ViceHook or VISE. It supports updates, loader migration, diagnostics, and uninstall while preserving managed preferences and verified backups.
+## Features
 
-## Requirements and sources
+- **Four audio sources — switchable live in-game:**
+  - **Spotify desktop** (`Mode=app`)
+  - **YouTube Music via `ytm-rs`** (`Mode=ytmrs`) — reads Windows media session + window title with its own `[YTMRs]` volume, autoplay, and popup settings
+  - **YouTube Music via YTMDesktop** (`Mode=ytmdesktop`) — reads GSMTC + window caption with its own `[YTMDesktop]` settings
+  - **Local music folder** (`Mode=folder`) — MP3, FLAC, WAV, M4A, MP4, AAC, WMA, and OGG Vorbis with ReplayGain tags and background EBU R128 loudness caching (`loudness.txt`)
+- **Live tray settings window:** While the game runs, a system-tray icon opens a settings UI for source, volume, spatial audio, controls, vehicles, and display options. Edits to `SpotifyRadio.ini` (from the UI or a text editor) apply live without restarting.
+- **No virtual audio cable required:** When no `SilentEndpointId` is saved, the mod lowers the player to `0.1%` in the Windows Volume Mixer while capturing it cleanly in 32-bit float and boosting it back — restoring the original mixer level on source switch, exit, or next launch after a crash. (A saved `SilentEndpointId` still uses the dedicated silent-output method.)
+- **Spatial audio & devices:** Shared ViceHook / VISE spatial mixer with configurable interior/exterior gain, low-pass cutoff, and exterior range (default `35 m`). Works inside vehicles, in stereo through headphones/AirPods, and in 3D world space from portable radios/speakers.
+- **Native radio-wheel integration:** Live title and artist updates right inside the original wheel (even while it stays open), custom station name (`[Station] Name`), and custom artwork (`logo.png` beside `SpotifyRadio.ini`). Follows WKTT automatically even when more than 22 stations are unlocked or the count changes mid-session.
+- **Vehicles & world immersion:** Auto-tune on vehicle entry (`AutoTune=1`), double-tap exit (`F` / `Y` / `Triangle`) to keep the radio playing outside (`OutsidePlayback=DoubleTap`), and nearby NPC traffic randomly playing the station (`NpcRadio=1`, `NpcChance=10`).
+- **Controller & keyboard presets:** Works with XInput pads plus native DualSense, DualSense Edge, and DualShock 4. Includes `Standard`, `Classic`, and `Custom` presets, seek, track repeat, shuffle, in-game source cycling, optional `AnytimeChords`, and a compact control/status HUD (`[Card] Hud=1`).
+- **Auto-launch & update check:** Optional player auto-launch (`LaunchPlayer=1`) and once-a-day GitHub release check (`[Updates] Check=1`).
 
-Use Windows x64, the supported game's resources (build `1.0.2.1`), and a runner with ViceHook or VISE already installed. Spotify, YTMDesktop and ytm-rs need WASAPI process loopback, available from Windows build 20348. The native wheel uses game-build-specific checks, and a different executable or loader version may behave differently. The installer includes its own Node.js runtime, so users do not need to install Node.js, Git or Visual Studio. Linux and Proton support is deferred. [Windows API requirements](https://learn.microsoft.com/en-us/windows/win32/api/audioclientactivationparams/ns-audioclientactivationparams-audioclient_process_loopback_params).
+---
 
-### Runner compatibility (build `1.0.2.1`)
+## Compatibility (build `1.0.2.1`)
+
+Requires **Windows x64**, game resources for build `1.0.2.1` (`1794606036`, `0x0B06D000`), and either **ViceHook** or **VISE**. Desktop streaming sources (Spotify, YTMDesktop, `ytm-rs`) require WASAPI process loopback (Windows build `20348+`). Linux/Proton is not supported yet.
 
 | Runner | Installer | Notes |
 | --- | --- | --- |
-| **VODKA** | Auto-detected (`vodka.exe`) | `ViceHook.dll` sorts before `zSpotifyRadioTrial.dll` and is left as ASI host automatically. |
-| **Larp More Better (`v0.6.3`)** | Auto-detected (`larp.exe`) | `ViceHook.dll` loads before `zSpotifyRadioTrial.dll`. If you keep `.asi` mods beside `ViceHook.dll`, set `LARP_PLUGIN_HOST=ViceHook.dll`. With VISE, avoid `winmm.dll` proxy clashes with LMB's MFG Unlocker loader. |
+| **VODKA** (upstream & custom forks) | Auto-detected (`vodka.exe`) | `ViceHook.dll` sorts before `zSpotifyRadioTrial.dll` and is treated as the ASI host automatically. |
+| **Larp More Better (`v0.6.3`)** | Auto-detected (`larp.exe`) | `ViceHook.dll` loads before `zSpotifyRadioTrial.dll`. If you run `.asi` mods beside `ViceHook.dll`, set `LARP_PLUGIN_HOST=ViceHook.dll`. With VISE, avoid `winmm.dll` proxy clashes with LMB's MFG Unlocker. |
 | **Tequila (`main`)** | Auto-detected (`tequila.exe`) | `ViceHook.dll` is in `ASI_HOSTS` and loads before `zSpotifyRadioTrial.dll`. If using `mods\load-order.txt`, list `ViceHook.dll` first. |
 
-| Source | Requirements |
-| --- | --- |
-| **Spotify desktop** (default) | Play on **This computer**. Assign only Spotify to a separate playback output that is physically inaudible. Keep the game on its normal output. Use **Set up audio** and **Confirm and test** with the runner closed. |
-| **YTMDesktop** | Install and open the supported desktop app. Assign its playback manually to an alternate, inaudible output and leave the app unmuted. Its desktop integration and controls depend on the available media session. Browser tabs are unsupported. |
-| **ytm-rs** | Install and open `ytm-rs` separately (for example in `C:\Games\YTM RS`) and keep its media controls enabled. Assign its playback manually to an alternate, inaudible output and leave the app unmuted. Metadata and transport come from its Windows media session with a window-title fallback. Browser tabs are unsupported. |
-| **Local music** | Select a folder and optionally enable shuffle and subfolders. MP3, FLAC, WAV, M4A, MP4, AAC, WMA and OGG Vorbis are supported when Windows Media Foundation can decode the file. No Internet, Spotify or alternate audio output is required. |
+---
 
-## Install, update or remove
+## Audio Sources
 
-1. Download and verify `SpotifyRadioSetup.exe` (or `SpotifyRadio-<version>.zip`) from [Releases](https://github.com/SixEyedVixen/TheBigRadVIo-Mod/releases), built automatically via [GitHub Actions](.github/workflows/release.yml) (or build from source with `build.cmd` and `installer/Build.ps1`). Close the runner and Spotify Radio helpers, then open `SpotifyRadioSetup.exe`.
-2. Select the runner folder and, if requested, the game folder. Choose ViceHook or VISE. Automatic detection is available when exactly one compatible loader is found.
-3. Choose **Install** or **Update** and configure the music source. To switch loaders later, select the other loader and choose **Change loader**. The installer deploys one adapter.
-4. Start the runner and tune to the station name associated with your source. To remove the mod later, close the runner and use **Uninstall**. The installer restores verified original resources when the last registered runner stops using them.
+| Source | `Mode` | Requirements |
+| --- | --- | --- |
+| **Spotify desktop** | `app` | Play on **This computer**. Volume Mixer silencing works automatically; or configure a silent endpoint in the installer. |
+| **ytm-rs** | `ytmrs` | Install and run [`ytm-rs`](https://github.com/grapedjuice/ytm-rs) separately with media controls enabled. Uses its own `[YTMRs]` section (`MasterVolume`, `AutoPlayOnTune`, `Popups`). |
+| **YTMDesktop** | `ytmdesktop` | Install and run the YTMDesktop app (browser tabs are unsupported). Uses its own `[YTMDesktop]` section. |
+| **Local music** | `folder` | Point `Folder=` to your music directory. Supports MP3, FLAC, WAV, M4A, MP4, AAC, WMA, and OGG Vorbis. No internet or external player needed. |
 
-See the [bilingual installation guide](INSTALL.txt) for routing, updates and restoration.
+---
 
-## Experimental controls and troubleshooting
+## Quick Start
 
-With the game focused and the custom station selected and highlighted in the open radio selector, the **Standard** preset uses **RB / LB** (R1 / L1) to skip, **L3** to play or pause (hold 2 s to repeat the track), **Y / B** (Triangle / Circle) for volume, **RT / LT** to seek, **R3** to shuffle and **X** (Square) to switch source. The keyboard uses **L / J** skip, **K** play/pause, **U / M** volume, **] / [** seek, **Home** shuffle and **Page Down** source, on the wheel or with **Ctrl+Alt** anytime. `Preset=Classic` restores the old B / X layout; `AnytimeChords=1` adds View + button with the wheel closed. Bindings can be changed or disabled in `[Controls]` in `SpotifyRadio.ini`. The controls can respond late or miss an input, and desktop transport depends on the selected app’s media session.
+1. Download **`SpotifyRadioSetup.exe`** (or **`SpotifyRadio-<version>.zip`**) from [Releases](https://github.com/SixEyedVixen/TheBigRadVIo-Mod/releases/latest).
+2. Close your game runner (`vodka.exe`, `larp.exe`, or `tequila.exe`) and any Spotify Radio helper processes, then run **`SpotifyRadioSetup.exe`**.
+   - The installer bundles its own Node.js runtime — no Node.js, Git, or Visual Studio needed.
+3. Select your runner folder (and game folder if prompted), pick **ViceHook** or **VISE**, and choose your music source.
+4. Click **Install** (or **Update** / **Change loader**).
+5. Launch the game and tune to the custom station on the radio wheel. Use the system-tray icon anytime to adjust settings live.
 
-Audio may briefly cut out or fail to start on some combinations of game build, loader, source and device. If Spotify, YTMDesktop or ytm-rs is silent, check its alternate output with the runner closed. When reporting a reproducible issue, give the game build, loader and version, source, and steps. The installer’s **Diagnostics** export is preferable to publishing full personal logs. [Report an issue](https://github.com/SixEyedVixen/TheBigRadVIo-Mod/issues).
+To uninstall, close the runner and click **Uninstall** in `SpotifyRadioSetup.exe` — verified original game resources are restored automatically when no registered runner still uses them.
 
-## Source and documentation
+See [INSTALL.txt](INSTALL.txt) for the full bilingual (English / Spanish) guide.
 
-- [Installer build and verification](installer/README.md)
-- [Native metadata and YTMDesktop integration](docs/PR5-sardinecat-integration.md)
+---
+
+## Controls
+
+Controls apply while the game is focused and the custom station is selected and highlighted on the open radio wheel. Keyboard shortcuts also work anytime with **`Ctrl+Alt`**.
+
+| Action | Controller (`Standard`) | PlayStation | Keyboard |
+| --- | --- | --- | --- |
+| Next / Previous track | `RB` / `LB` | `R1` / `L1` | `L` / `J` |
+| Play / Pause *(hold 2 s: repeat)* | `L3` | `L3` | `K` |
+| Volume Up / Down | `Y` / `B` | `Triangle` / `Circle` | `U` / `M` |
+| Seek Forward / Back | `RT` / `LT` | `R2` / `L2` | `]` / `[` |
+| Toggle Shuffle | `R3` | `R3` | `Home` |
+| Cycle Source | `X` | `Square` | `Page Down` |
+
+- Set `Preset=Classic` for the legacy `B` / `X` layout, or `Preset=Custom` to define your own masks in `[Controls]`.
+- Set `AnytimeChords=1` to control playback with the wheel closed by holding **`View` / `Share`**.
+- Manual on-foot receiver toggles: **`Ctrl+Shift+H`** (headphones) and **`Ctrl+Shift+P`** (portable radio/speaker).
+
+---
+
+## Key Settings (`mods\SpotifyRadio.ini`)
+
+Most options apply **live** while playing (toggling `[Controls] Enabled` or `[PersonalRadio] Enabled` requires a restart):
+
+| Section | Key(s) | Purpose |
+| --- | --- | --- |
+| `[Source]` | `Mode`, `Cycle`, `Folder`, `Shuffle`, `Subfolders` | Active source, wheel cycle list, and local folder options |
+| `[Source]` | `Silence`, `MixerLevel`, `LaunchPlayer` | `auto` / `mixer` / `endpoint` silencing, mixer level (`0.1%`), and auto-launch |
+| `[Source]` | `ReplayGain`, `Loudness`, `RepeatCount` | Local loudness normalization (`track`/`album`/`off`) and repeat count (`0` = infinite) |
+| `[Station]` | `Name` | Custom wheel name for all sources; drop a square `logo.png` beside the INI for custom artwork |
+| `[Vehicle]` | `AutoTune`, `OutsidePlayback`, `NpcRadio`, `NpcChance` | Auto-tune on entry, `DoubleTap` / `Always` / `Never` outside playback, and traffic radio |
+| `[Spatial]` | `InteriorVolume`, `ExteriorVolume`, `MaxDistance`, `ExteriorCutoffHz`, `RadioVolume`, `TargetRms` | Spatial mix, range (`35 m`), muffling, Spotify/local volume, and RMS levelling |
+| `[YTMRs]` / `[YTMDesktop]` | `MasterVolume`, `AutoPlayOnTune`, `Popups` | Per-app volume (`0–200%`), first tune-in autoplay, and notifications |
+| `[Behavior]` | `PauseOnFocusLoss` | Pause playback when alt-tabbing away (`0`/`1`) |
+| `[UI]` / `[Card]` | `TrayIcon`, `Hud`, `Enabled`, `X`, `Y`, `Size`, `Opacity` | Tray settings icon, control HUD strip, and optional desktop track card |
+| `[Controls]` | `Preset`, `AnytimeChords`, `SeekSeconds`, `*Key`, `ExitKey` | Button preset, closed-wheel chords, seek step, and keybindings |
+| `[Updates]` | `Check` | Once-a-day GitHub release check (`0`/`1`) |
+
+---
+
+## Troubleshooting & Building
+
+- **No audio from Spotify / YTMDesktop / `ytm-rs`:** Confirm the player is actively outputting audio, isn't muted inside the app itself, and (if using a saved `SilentEndpointId`) is still routed to that silent device.
+- **Station stuck on WKTT / silent:** Make sure your game build is `1.0.2.1` (`1794606036`) and check `mods\SpotifyRadioDesktop.log` / `mods\SpotifySpatialAudio.log`. On Tequila, verify `ViceHook.dll` loads before `zSpotifyRadioTrial.dll`.
+- **Reporting issues:** Use the installer's **Diagnostics** export (preferred over raw personal logs) and include your game build, runner, loader, and source on [GitHub Issues](https://github.com/SixEyedVixen/TheBigRadVIo-Mod/issues).
+- **Build from source:** Run `build.cmd` and `installer\Build.ps1`, or trigger [`.github/workflows/release.yml`](.github/workflows/release.yml) on a `v*` tag. See [installer/README.md](installer/README.md).
+
+---
+
+## Documentation
+
 - [ytm-rs source integration](docs/ytm-rs-integration.md)
-- [Audio pipeline and loader parity](docs/Audio-ViceHook-VISE.md)
-- [Personal device behavior](docs/Personal-radio.md)
-- [Historical compatibility and validation notes](docs/Community-rc1.md)
+- [Audio pipeline & ViceHook / VISE parity](docs/Audio-ViceHook-VISE.md)
+- [Personal devices (headphones & portable speakers)](docs/Personal-radio.md)
+- [Native metadata & YTMDesktop integration](docs/PR5-sardinecat-integration.md)
+- [Installer build & verification](installer/README.md)
 
-## Credits
+## Credits & License
 
 - Based on [LARP-SpotifyRadio](https://github.com/alexguale0508/LARP-SpotifyRadio) by [**Alex Guale Muñoz**](https://github.com/alexguale0508), with contributions from SardineCat, Yannam-Builds, Yuykkk, letilav0 (VISE), Nipeno, and Codex.
-- `ytm-rs` integration targets the external [ytm-rs](https://github.com/grapedjuice/ytm-rs) desktop app by **grapedjuice**.
-- Licensed under [GPL-3.0-or-later](LICENSE). See [CREDITS.md](CREDITS.md) for full attributions, technical references, and third-party notices.
+- `2.1.0` features inspired by [GTA6 Custom Radio](https://github.com/kunaiss/GTA-6-Custom-Radio-Station).
+- `ytm-rs` support targets the external [ytm-rs](https://github.com/grapedjuice/ytm-rs) desktop app by **grapedjuice**.
+- Licensed under [GPL-3.0-or-later](LICENSE). See [CREDITS.md](CREDITS.md) for full attributions and third-party notices.
