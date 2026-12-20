@@ -4,6 +4,8 @@
 
 Features modelled on [GTA6 Custom Radio](https://github.com/kunaiss/GTA-6-Custom-Radio-Station), written for this mod. None of this has been tested in game yet.
 
+- **Settings window.** While the game runs, a tray icon opens a settings window for the source, sound, controls, vehicle and display options. It writes only the values you change in `SpotifyRadio.ini`. `[UI] TrayIcon=0` hides the icon.
+- **Settings apply while playing.** The plugin and both helpers notice edits to `SpotifyRadio.ini`, from the window or a text editor, and apply them without a restart: source, volume, spatial mix and range, controls, vehicle options, station name, pause rules and the card. Turning controls or personal radios on or off still needs a restart.
 - **No inaudible output needed.** With no `SilentEndpointId` saved, the player stays on your normal output and is lowered to 0.1 % in the Windows Volume Mixer while the mod records it in 32-bit float and raises it back, so quality is kept. Its level is restored when you switch source or the game closes, and after a crash on the next start. `[Source] Silence` and `MixerLevel` change this; a saved `SilentEndpointId` keeps the old behaviour.
 - **Launch the player.** `[Source] LaunchPlayer=1` starts Spotify, YTMDesktop or ytm-rs (`PlayerPath` in its section) when it is selected and not running.
 - **Switch source in game.** **X / Square / Page Down** on the open wheel cycles through the sources in `[Source] Cycle` that are running or can be launched. The station name and helpers follow without restarting.
@@ -14,8 +16,9 @@ Features modelled on [GTA6 Custom Radio](https://github.com/kunaiss/GTA-6-Custom
 - **Vehicles.** `[Vehicle] AutoTune` tunes a car to the station when you get in. `OutsidePlayback=DoubleTap` turns the radio off when you leave; double-tap exit (F / Y) to keep it playing outside. `NpcRadio` / `NpcChance` let nearby traffic play the station through the same spatial mixer.
 - **Pause rules.** `[Behavior] PauseOnFocusLoss=1` treats alt-tabbing like the pause menu.
 - **Your own branding.** `[Station] Name` names the station. A square `logo.png` next to `SpotifyRadio.ini` replaces the artwork; it is written to the game after the game closes and shows from the next launch.
-- **HUD.** A small strip shows volume, repeat, shuffle and the controls after each action (`[Card] Hud`). Source, volume and local-music settings in `SpotifyRadio.ini` apply while playing; the rest apply at the next game start.
+- **HUD.** A small strip shows volume, repeat, shuffle and the controls after each action (`[Card] Hud`).
 - **Update check.** Once a day the metadata helper asks GitHub for the newest release of this fork and shows a notice in game when one is newer. It sends only a generic client name. `[Updates] Check=0` turns it off.
+- The repository is now [SixEyedVixen/TheBigRadVIo-Mod](https://github.com/SixEyedVixen/TheBigRadVIo-Mod); GitHub redirects the old address.
 - Follow WKTT when its position moves during play, so the music no longer stops when the unlocked station count changes mid-session.
 - Not included: injecting audio into the game's own audio engine. The reference does this through unlicensed engine hooks; this release keeps the shared spatial mixer, which also plays traffic radio.
 

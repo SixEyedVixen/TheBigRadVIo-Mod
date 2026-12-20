@@ -139,7 +139,7 @@ jobs:
             "## Highlights"
             "- Based on [alexguale0508/LARP-SpotifyRadio](https://github.com/alexguale0508/LARP-SpotifyRadio) v2.0.1"
             "- Adds opt-in **ytm-rs** desktop audio source (``Mode=ytmrs`` / ``ytm-rs``) with ``[YTMRs]`` volume, autoplay, popups, WASAPI capture, and GSMTC + window-title metadata"
-            "- **New in 2.1.0:** Volume Mixer muting instead of an inaudible output, optional player auto-launch, in-game source switching (X / Square / Page Down), DualSense / DualShock 4 and XInput control presets, seek, repeat and shuffle, ReplayGain and cached loudness levelling, MP4 and OGG, auto-tune on car entry, double-tap exit to keep playing outside, traffic radio, custom station name and logo, a small HUD and a daily update check"
+            "- **New in 2.1.0:** a tray settings window, with changes applied while you play; Volume Mixer muting instead of an inaudible output, optional player auto-launch, in-game source switching (X / Square / Page Down), DualSense / DualShock 4 and XInput control presets, seek, repeat and shuffle, ReplayGain and cached loudness levelling, MP4 and OGG, auto-tune on car entry, double-tap exit to keep playing outside, traffic radio, custom station name and logo, a small HUD and a daily update check"
             "- These features have not been tested in game yet: please report problems on GitHub"
             "- Fixes the radio staying **WKTT** with no sound when more than 22 stations are unlocked, and the music stopping when that count changes mid-session"
             "- Updated **YT Music Radio** wheel icon using the ``ytm-rs`` logo"
