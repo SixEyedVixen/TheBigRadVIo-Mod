@@ -1,7 +1,5 @@
 # Spotify Radio (VODKA Fork)
 
-![Spotify Radio station artwork](assets/SpotifyRadio.png)
-
 > Fork of [alexguale0508/LARP-SpotifyRadio](https://github.com/alexguale0508/LARP-SpotifyRadio) (v2.0.1) adding opt-in **[ytm-rs](docs/ytm-rs-integration.md)** support on top of the v2.0.1 baseline, compatible with both upstream VODKA and the custom VODKA gyro-weather fork.
 
 Spotify Radio is a Windows mod that brings your music to the game's radio wheel. It uses the WKTT station slot and supports Spotify desktop, YouTube Music through YTMDesktop or ytm-rs, and local files. Spotify, YTMDesktop and local music were tested in VODKA with both ViceHook and VISE. The maintainer confirmed the headphone switching and radio-wheel control fixes in-game.
