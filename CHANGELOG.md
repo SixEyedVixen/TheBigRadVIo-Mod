@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.1.0-ytmrs.2
+
+- Recognize `tequila.exe` as a supported runner in `RunnerIdentity.cs` and `Install.mjs` (blocks installs while `tequila` / `tequila-launcher` is running, without blocking on `tequila-mods`).
+- Document compatibility and load-order notes for **Larp More Better (`v0.6.3`)** and **Tequila (`main`)** on build `1.0.2.1` (`1794606036`, `0x0B06D000`).
+
 ## 2.1.0-ytmrs.1
 
 Features modelled on [GTA6 Custom Radio](https://github.com/kunaiss/GTA-6-Custom-Radio-Station), written for this mod. Tested in game with ytm-rs on ViceHook: the station loads and plays. Please report any feature that misbehaves.

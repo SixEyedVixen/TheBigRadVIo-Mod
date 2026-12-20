@@ -1,6 +1,6 @@
 # Spotify Radio (VODKA Fork)
 
-> Fork of [alexguale0508/LARP-SpotifyRadio](https://github.com/alexguale0508/LARP-SpotifyRadio) (v2.0.1) adding opt-in **[ytm-rs](docs/ytm-rs-integration.md)** support on top of the v2.0.1 baseline, compatible with both upstream VODKA and the custom VODKA gyro-weather fork.
+> Fork of [alexguale0508/LARP-SpotifyRadio](https://github.com/alexguale0508/LARP-SpotifyRadio) (v2.0.1) adding opt-in **[ytm-rs](docs/ytm-rs-integration.md)** support on top of the v2.0.1 baseline, compatible with **VODKA** (upstream and custom gyro-weather fork), **Larp More Better** (`v0.6.3`), and **Tequila** (`main`).
 
 Spotify Radio is a Windows mod that brings your music to the game's radio wheel. It uses the WKTT station slot and supports Spotify desktop, YouTube Music through YTMDesktop or ytm-rs, and local files. Spotify, YTMDesktop and local music were tested in VODKA with both ViceHook and VISE. The maintainer confirmed the headphone switching and radio-wheel control fixes in-game.
 
@@ -8,6 +8,7 @@ Spotify Radio is a Windows mod that brings your music to the game's radio wheel.
 
 ## What’s new
 
+- **Larp More Better & Tequila support (`2.1.0-ytmrs.2`).** `SpotifyRadioSetup.exe` and `Install.mjs` now recognize `tequila.exe` alongside `larp.exe`, `vodka.exe`, and `game_scarlett_master.exe` (and block installs while `tequila` / `tequila-launcher` is running). Verified compatible with build `1.0.2.1` (`1794606036`, `0x0B06D000`) on VODKA, Larp More Better (`v0.6.3`), and Tequila (`main`).
 - **2.1.0.** A tray icon opens a settings window, and changes to `SpotifyRadio.ini` apply while you play. Volume Mixer muting replaces the inaudible-output setup when no `SilentEndpointId` is saved; optional player auto-launch; source switching on the wheel; controller presets with DualSense and DualShock 4; seek, repeat and shuffle; ReplayGain and cached loudness; MP4 and OGG; auto-tune, double-tap exit and traffic radio; custom station name and `logo.png`; a small HUD; a daily update check. See the [changelog](CHANGELOG.md) for settings.
 - **Native track information.** The current title and artist refresh in the original radio wheel while it stays open, including manual track changes and automatic track advances. The optional media card and notifications can be configured independently.
 - **Vehicle radio and personal devices.** Listen in a vehicle, through the character’s in-game headphones or AirPods, or through a supported portable radio or speaker. Headphones use stereo. A portable speaker plays from the position where you tuned it and offers power and three volume levels through the game interface.
@@ -20,7 +21,15 @@ Spotify Radio is a Windows mod that brings your music to the game's radio wheel.
 
 ## Requirements and sources
 
-Use Windows x64, the supported game's resources, and a runner with ViceHook or VISE already installed. Spotify, YTMDesktop and ytm-rs need WASAPI process loopback, available from Windows build 20348. The native wheel uses game-build-specific checks, and a different executable or loader version may behave differently. The installer includes its own Node.js runtime, so users do not need to install Node.js, Git or Visual Studio. Linux and Proton support is deferred. [Windows API requirements](https://learn.microsoft.com/en-us/windows/win32/api/audioclientactivationparams/ns-audioclientactivationparams-audioclient_process_loopback_params).
+Use Windows x64, the supported game's resources (build `1.0.2.1`), and a runner with ViceHook or VISE already installed. Spotify, YTMDesktop and ytm-rs need WASAPI process loopback, available from Windows build 20348. The native wheel uses game-build-specific checks, and a different executable or loader version may behave differently. The installer includes its own Node.js runtime, so users do not need to install Node.js, Git or Visual Studio. Linux and Proton support is deferred. [Windows API requirements](https://learn.microsoft.com/en-us/windows/win32/api/audioclientactivationparams/ns-audioclientactivationparams-audioclient_process_loopback_params).
+
+### Runner compatibility (build `1.0.2.1`)
+
+| Runner | Installer | Notes |
+| --- | --- | --- |
+| **VODKA** | Auto-detected (`vodka.exe`) | `ViceHook.dll` sorts before `zSpotifyRadioTrial.dll` and is left as ASI host automatically. |
+| **Larp More Better (`v0.6.3`)** | Auto-detected (`larp.exe`) | `ViceHook.dll` loads before `zSpotifyRadioTrial.dll`. If you keep `.asi` mods beside `ViceHook.dll`, set `LARP_PLUGIN_HOST=ViceHook.dll`. With VISE, avoid `winmm.dll` proxy clashes with LMB's MFG Unlocker loader. |
+| **Tequila (`main`)** | Auto-detected (`tequila.exe`) | `ViceHook.dll` is in `ASI_HOSTS` and loads before `zSpotifyRadioTrial.dll`. If using `mods\load-order.txt`, list `ViceHook.dll` first. |
 
 | Source | Requirements |
 | --- | --- |
