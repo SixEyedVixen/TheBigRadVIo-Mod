@@ -16,20 +16,27 @@ constexpr char spotifyLabel[] = "Spotify Radio";
 constexpr char ytmLabel[] = "YT Music Radio";
 constexpr char localLabel[] = "Local Music Radio";
 std::atomic<const char*> brandedLabel{spotifyLabel};
-// [Station] Name: one label for every source. Written once, before the label hooks run.
-char customLabel[64]{};
+// [Station] Name: one label for every source. It can change while playing, so the label hooks read it through a
+// pointer to one of several buffers; a buffer is only rewritten three changes after it was last published.
+char customLabels[4][64]{};
+std::atomic<unsigned> customSlot{0};
+std::atomic<const char*> customLabel{customLabels[0]};
 
 void setCustomName(const wchar_t* name) {
     char utf8[64]{};
-    if (name && *name && WideCharToMultiByte(CP_UTF8, 0, name, -1, utf8, sizeof utf8, nullptr, nullptr) > 1)
-        std::memcpy(customLabel, utf8, sizeof customLabel);
+    if (name && *name && WideCharToMultiByte(CP_UTF8, 0, name, -1, utf8, sizeof utf8, nullptr, nullptr) <= 0)
+        utf8[0] = 0; // longer than the label allows: keep the source name
+    if (!std::strcmp(utf8, customLabel.load())) return;
+    char* slot = customLabels[(customSlot.fetch_add(1) + 1) % 4];
+    std::memcpy(slot, utf8, sizeof utf8);
+    customLabel.store(slot);
 }
 
 void setStationSource(AudioSource::Mode mode) {
     const char* name = spotifyLabel;
     if (mode == AudioSource::Mode::YTMusicDesktop || mode == AudioSource::Mode::YTMRs) name = ytmLabel;
     else if (mode == AudioSource::Mode::Folder) name = localLabel;
-    if (customLabel[0]) name = customLabel;
+    if (const char* custom = customLabel.load(); custom[0]) name = custom;
     brandedLabel.store(name, std::memory_order_relaxed);
 }
 
@@ -148,7 +155,10 @@ StationLabel stationLabel(uintptr_t widget) {
     // The existing installer may already have applied this label to the
     // Spanish resource. It still identifies the WKTT slot for the other sources.
     // After a source switch the slot still shows the previous source's label.
-    for (const char* known : {spotifyLabel, ytmLabel, localLabel, static_cast<const char*>(customLabel)}) {
+    // Earlier custom names stay in their buffers, so a renamed slot is still recognized.
+    for (const char* known : {spotifyLabel, ytmLabel, localLabel, static_cast<const char*>(customLabels[0]),
+                              static_cast<const char*>(customLabels[1]), static_cast<const char*>(customLabels[2]),
+                              static_cast<const char*>(customLabels[3])}) {
         if (*known && known != name && std::strcmp(known, name) && rawEquals(widget, known, true))
             return StationLabel::StockWktt;
     }

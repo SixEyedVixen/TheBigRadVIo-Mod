@@ -69,7 +69,7 @@ internal sealed unsafe class ControlLink : IDisposable {
 // Checks GitHub at most once a day for a newer release of this fork. Sends no user data: only a generic client name.
 internal static class UpdateCheck {
     internal const string Version=Brand.Version;
-    const string Releases="https://api.github.com/repos/SixEyedVixen/VODKA-SpotifyRadio/releases?per_page=10";
+    const string Releases="https://api.github.com/repos/SixEyedVixen/TheBigRadVIo-Mod/releases?per_page=10";
     static readonly Regex TagPattern=new Regex(@"^v?(\d+)\.(\d+)\.(\d+)(?:-ytmrs\.(\d+))?$");
 
     // Major, minor, patch, build; null for tags of other channels.
@@ -110,7 +110,7 @@ internal static class UpdateCheck {
             if(DateTime.UtcNow.Ticks-checkedAt>TimeSpan.TicksPerDay || checkedAt>DateTime.UtcNow.Ticks) {
                 ServicePointManager.SecurityProtocol|=(SecurityProtocolType)3072; // TLS 1.2
                 var request=(HttpWebRequest)WebRequest.Create(Releases);
-                request.UserAgent="VODKA-SpotifyRadio-update-check";
+                request.UserAgent="TheBigRadVIo-Mod-update-check";
                 request.Accept="application/vnd.github+json";
                 request.Timeout=8000;
                 request.ReadWriteTimeout=8000;

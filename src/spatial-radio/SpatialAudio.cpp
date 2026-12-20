@@ -344,6 +344,8 @@ int checkSpotifyRoute(AudioRouting& routing, SpatialBridge* spatial, const Radio
         spotify_radio::StereoGain previous{};
         spotify_radio::SpatialProcessor processor(spatial ? spotify_radio::SpatialSettings::load()
                                                           : spotify_radio::SpatialSettings{});
+        spotify_radio::SettingsWatch settingsWatch;
+        spotify_radio::SpatialSettings liveSettings;
         SpatialReader spatialReader;
         bool receiverMuted = false;
         bool sourceStarted = false;
@@ -451,6 +453,7 @@ int checkSpotifyRoute(AudioRouting& routing, SpatialBridge* spatial, const Radio
                         const bool silent = !data || (flags & AUDCLNT_BUFFERFLAGS_SILENT);
                         const auto* input = reinterpret_cast<const short*>(data);
                         if (spatial) {
+                            if (spatial && settingsWatch.poll(liveSettings)) processor.setSettings(liveSettings);
                             if (radioVolume) processor.setRadioVolume(radioVolume->load(std::memory_order_relaxed));
                             render = processor.render(receiverMuted || silent ? nullptr : input, pcm.data(), frames,
                                                       gain, playback.mode);
@@ -728,6 +731,8 @@ int runMixerCapture(const AudioSource& source, const wchar_t* ini, SpatialBridge
         if (!buffers) status = E_OUTOFMEMORY;
         SpotifyRenderQueue queue;
         spotify_radio::SpatialProcessor processor(spotify_radio::SpatialSettings::load(ini, source.mode));
+        spotify_radio::SettingsWatch settingsWatch(ini, source.mode);
+        spotify_radio::SpatialSettings liveSettings;
         SpatialReader spatialReader;
         bool receiverMuted = false, sourceStarted = false;
         const HANDLE playerProcess = OpenProcess(SYNCHRONIZE, FALSE, target);
@@ -782,6 +787,7 @@ int runMixerCapture(const AudioSource& source, const wchar_t* ini, SpatialBridge
                                 converted[i] = static_cast<short>(std::lround(std::clamp(sample, -32768.0f, 32767.0f)));
                             }
                         }
+                        if (settingsWatch.poll(liveSettings)) processor.setSettings(liveSettings);
                         processor.setRadioVolume(volume.load(std::memory_order_relaxed));
                         render = processor.render(receiverMuted || silent ? nullptr : converted.data(),
                                                   (*buffers)[queue.nextSlot()].data(), frames, playback.gain, playback.mode);
@@ -953,6 +959,8 @@ void renderFolder(const RadioLifetime& game, SpatialBridge& spatial, folder_radi
     {
         FolderOutput output;
         spotify_radio::SpatialProcessor processor(settings);
+        spotify_radio::SettingsWatch settingsWatch;
+        spotify_radio::SpatialSettings liveSettings;
         SpatialReader spatialReader;
         constexpr unsigned frames = 882; // 20 ms
         std::array<std::array<short, 2 * frames>, SpotifyRenderQueue::slotCount> buffers{};
@@ -1017,6 +1025,7 @@ void renderFolder(const RadioLifetime& game, SpatialBridge& spatial, folder_radi
                     if (!audible) ++diagnostics.count.quiet;
                     auto& pcm = buffers[queue.nextSlot()];
                     const unsigned block = got ? static_cast<unsigned>(got) : frames;
+                    if (settingsWatch.poll(liveSettings)) processor.setSettings(liveSettings);
                     processor.setRadioVolume(volume.load(std::memory_order_relaxed));
                     float trackGain = 1.0f;
                     const bool gainKnown = got && player.trackGain(trackGain);
@@ -1335,7 +1344,20 @@ int main(int argc, char** argv) {
     std::atomic<int> volumeMode{-1};
     std::thread watcher([&] {
         ULONGLONG nextSources = 0;
+        FILETIME stamp{};
         while (game.alive(250)) {
+            {
+                // Volume edited in the settings window or a text editor.
+                WIN32_FILE_ATTRIBUTE_DATA attributes{};
+                const int current = volumeMode.load();
+                if (GetFileAttributesExW(ini.c_str(), GetFileExInfoStandard, &attributes) &&
+                    CompareFileTime(&attributes.ftLastWriteTime, &stamp) != 0) {
+                    const bool first = !stamp.dwLowDateTime && !stamp.dwHighDateTime;
+                    stamp = attributes.ftLastWriteTime;
+                    if (!first && current >= 0 && current != static_cast<int>(AudioSource::Mode::Folder))
+                        volume = spotify_radio::RadioVolumeSetting(static_cast<AudioSource::Mode>(current)).read(ini.c_str());
+                }
+            }
             wchar_t mode[32]{};
             GetPrivateProfileStringW(L"Source", L"Mode", L"app", mode, ARRAYSIZE(mode), ini.c_str());
             const LONG wanted = radio_control::sourceFromMode(mode);

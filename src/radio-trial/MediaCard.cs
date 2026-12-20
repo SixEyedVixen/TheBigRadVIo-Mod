@@ -139,6 +139,7 @@ internal sealed class MediaCard : Form {
 
     void UpdateCard() {
         if(game.HasExited||stop.WaitOne(0)) { Application.ExitThread(); return; }
+        if(Math.Abs(Opacity-settings.Opacity/100.0)>0.001)Opacity=settings.Opacity/100.0; // changed in the settings window
         ulong now=GetTickCount64(), tick=radio.ReadUInt64(8);
         var foreground=GetForegroundWindow();
         uint owner;

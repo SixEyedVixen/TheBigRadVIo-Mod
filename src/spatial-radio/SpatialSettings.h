@@ -77,4 +77,42 @@ struct SpatialSettings {
         return load(file.c_str(), AudioSource::load(file.c_str()).mode);
     }
 };
+
+// Notices edits to SpotifyRadio.ini (the settings window or a text editor) while audio plays. Checked once a second.
+class SettingsWatch {
+public:
+    SettingsWatch(std::wstring file, AudioSource::Mode mode) : file_(std::move(file)), mode_(mode) { stamp(stamp_); }
+    explicit SettingsWatch(HMODULE module = nullptr) {
+        const auto directory = moduleDirectory(module);
+        if (directory.empty()) return;
+        file_ = directory + L"SpotifyRadio.ini";
+        mode_ = AudioSource::load(file_.c_str()).mode;
+        stamp(stamp_);
+    }
+
+    // True with fresh settings when the file changed since the last call.
+    bool poll(SpatialSettings& settings) {
+        const ULONGLONG now = GetTickCount64();
+        if (file_.empty() || now < next_) return false;
+        next_ = now + 1000;
+        FILETIME current{};
+        if (!stamp(current) || CompareFileTime(&current, &stamp_) == 0) return false;
+        stamp_ = current;
+        settings = SpatialSettings::load(file_.c_str(), mode_);
+        return true;
+    }
+
+private:
+    bool stamp(FILETIME& time) const {
+        WIN32_FILE_ATTRIBUTE_DATA attributes{};
+        if (!GetFileAttributesExW(file_.c_str(), GetFileExInfoStandard, &attributes)) return false;
+        time = attributes.ftLastWriteTime;
+        return true;
+    }
+
+    std::wstring file_;
+    AudioSource::Mode mode_ = AudioSource::Mode::Spotify;
+    FILETIME stamp_{};
+    ULONGLONG next_ = 0;
+};
 }

@@ -739,18 +739,24 @@ internal static class RadioDesktop {
         return String.Equals(mode.ToString(), "folder", StringComparison.OrdinalIgnoreCase);
     }
 
-    static void WaitForGame(Process game, EventWaitHandle lifetime, MemoryMappedViewAccessor view, Func<bool> folderMode, CardSettings settings) {
-        if (!settings.Enabled && !settings.Hud) {
-            while(!game.WaitForExit(350)&&!lifetime.WaitOne(0)) {}
-            return;
-        }
-        ShowCard(game,lifetime,view,folderMode,settings);
+    // The UI thread: the tray icon and settings window, and the media card and HUD (which stay hidden when off).
+    static void WaitForGame(string folder, Process game, EventWaitHandle lifetime, MemoryMappedViewAccessor view, Func<bool> folderMode, CardSettings settings) {
+        ShowCard(folder,game,lifetime,view,folderMode,settings);
+    }
+
+    // Settings saved in the window: the card reads these fields on every tick.
+    static void ReloadCard(string folder, CardSettings settings) {
+        var fresh=ReadCardSettings(folder);
+        settings.Enabled=fresh.Enabled; settings.AutoShow=fresh.AutoShow; settings.Hud=fresh.Hud;
+        settings.X=fresh.X; settings.Y=fresh.Y; settings.Scale=fresh.Scale;
+        settings.Opacity=fresh.Opacity; settings.Seconds=fresh.Seconds;
     }
 
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-    static void ShowCard(Process game, EventWaitHandle lifetime, MemoryMappedViewAccessor view, Func<bool> folderMode, CardSettings settings) {
+    static void ShowCard(string folder, Process game, EventWaitHandle lifetime, MemoryMappedViewAccessor view, Func<bool> folderMode, CardSettings settings) {
         Application.EnableVisualStyles();
-        using(var card=new MediaCard(settings,game,lifetime,view,folderMode,()=>Volatile.Read(ref cardState),Control)) {
+        using(var card=new MediaCard(settings,game,lifetime,view,folderMode,()=>Volatile.Read(ref cardState),Control))
+        using(var tray=Option(folder,"UI","TrayIcon","1")=="0" ? null : new SettingsTray(folder,()=>ReloadCard(folder,settings))) {
             card.FormClosed+=(sender,args)=>Application.ExitThread();
             Application.Run();
         }
@@ -845,7 +851,7 @@ internal static class RadioDesktop {
                             supervisor.IsBackground=true;
                             supervisor.Start();
                             try {
-                                WaitForGame(game,lifetime,view,()=>Volatile.Read(ref folderNow),card);
+                                WaitForGame(folder,game,lifetime,view,()=>Volatile.Read(ref folderNow),card);
                                 Note("Game session ended. Stopping media workers.");
                             } finally {
                                 shutdown.Set();

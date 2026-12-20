@@ -436,7 +436,7 @@ void trial() {
     };
     const bool canReadEngineAudio = matches(base + 0x260419, engineBitSignature);
     if (!canCheckVehiclePower) logLine("[RadioSpatial] Vehicle radio power predicate unavailable.");
-    const float radioRange = spotify_radio::SpatialSettings::load(radioModule).range;
+    float radioRange = spotify_radio::SpatialSettings::load(radioModule).range; // reloaded with the other live settings
     constexpr uint64_t dialogueNative = 0x0FE6A1905D353621ull;
     constexpr uint64_t cinematicNative = 0xCE552407408387F8ull;
     const bool canReadDialogue = nativeExists(dialogueNative) != FALSE;
@@ -541,21 +541,42 @@ void trial() {
     const auto folderMapping = L"Local\\LarpRadioFolder-" + pidText;
     const auto transportName = L"Local\\SpotifyRadio-Transport-" + pidText;
     const HANDLE trackReady = controlsEnabled ? CreateEventW(nullptr, FALSE, FALSE, transportName.c_str()) : nullptr;
-    const LONG seekSeconds = static_cast<LONG>(std::clamp<UINT>(
-        GetPrivateProfileIntW(L"Controls", L"SeekSeconds", 10, settingsFile.c_str()), 1, 120));
-    // [Vehicle]: tune on entry, outside playback after leaving, traffic on the station.
-    const bool autoTune = GetPrivateProfileIntW(L"Vehicle", L"AutoTune", 1, settingsFile.c_str()) == 1 &&
-        world_radio::tuneSupported();
-    wchar_t outsideText[16]{};
-    GetPrivateProfileStringW(L"Vehicle", L"OutsidePlayback", L"DoubleTap", outsideText, ARRAYSIZE(outsideText),
-                             settingsFile.c_str());
+    // Settings that apply while playing; reloadSettings() reads them again when SpotifyRadio.ini changes.
+    LONG seekSeconds = 10;
+    bool autoTune = true;
     enum class Outside { DoubleTap, Always, Never };
-    const Outside outside = !_wcsicmp(outsideText, L"Always") ? Outside::Always
-                          : !_wcsicmp(outsideText, L"Never") ? Outside::Never : Outside::DoubleTap;
+    Outside outside = Outside::DoubleTap;
     world_radio::Traffic traffic;
-    traffic.configure(GetPrivateProfileIntW(L"Vehicle", L"NpcChance", 10, settingsFile.c_str()),
-                      GetPrivateProfileIntW(L"Vehicle", L"NpcRadio", 1, settingsFile.c_str()) == 1);
+    const auto readLiveSettings = [&] {
+        const wchar_t* ini = settingsFile.c_str();
+        controls.load(ini);
+        radioRange = spotify_radio::SpatialSettings::load(radioModule).range;
+        seekSeconds = static_cast<LONG>(std::clamp<UINT>(GetPrivateProfileIntW(L"Controls", L"SeekSeconds", 10, ini), 1, 120));
+        // [Vehicle]: tune on entry, outside playback after leaving, traffic on the station.
+        autoTune = GetPrivateProfileIntW(L"Vehicle", L"AutoTune", 1, ini) == 1 && world_radio::tuneSupported();
+        wchar_t outsideText[16]{};
+        GetPrivateProfileStringW(L"Vehicle", L"OutsidePlayback", L"DoubleTap", outsideText, ARRAYSIZE(outsideText), ini);
+        outside = !_wcsicmp(outsideText, L"Always") ? Outside::Always
+                : !_wcsicmp(outsideText, L"Never") ? Outside::Never : Outside::DoubleTap;
+        traffic.configure(GetPrivateProfileIntW(L"Vehicle", L"NpcChance", 10, ini),
+                          GetPrivateProfileIntW(L"Vehicle", L"NpcRadio", 1, ini) == 1);
+        pause_signal::pauseOnFocusLoss = GetPrivateProfileIntW(L"Behavior", L"PauseOnFocusLoss", 0, ini) == 1;
+        wchar_t customName[64]{};
+        GetPrivateProfileStringW(L"Station", L"Name", L"", customName, ARRAYSIZE(customName), ini);
+        metadata_preview::setCustomName(customName);
+        // The settings window or a text editor can change the source too.
+        sourceMode = AudioSource::load(ini).mode;
+        folderSource = sourceMode == AudioSource::Mode::Folder;
+        metadata_preview::setStationSource(sourceMode);
+    };
+    readLiveSettings();
     logLine(traffic.enabled() ? "[RadioWorld] Traffic radio enabled." : "[RadioWorld] Traffic radio off or unavailable.");
+    FILETIME settingsStamp{};
+    {
+        WIN32_FILE_ATTRIBUTE_DATA attributes{};
+        if (GetFileAttributesExW(settingsFile.c_str(), GetFileExInfoStandard, &attributes)) settingsStamp = attributes.ftLastWriteTime;
+    }
+    ULONGLONG nextSettingsCheck = 0;
     ULONGLONG enteredAt = 0, exitTapAt = 0, leftSeatAt = 0;
     vehicle_position::Entity lastVehicle{}; // the car the player sat in last; traffic never plays it
     bool autoTuned = false, keepOutside = false, outsideMuted = false;
@@ -611,8 +632,7 @@ void trial() {
     uint32_t deviceSerial = 0;
     if ((bridge || spatial) && pause_signal::supported(base)) {
         try {
-            const bool focusPause = GetPrivateProfileIntW(L"Behavior", L"PauseOnFocusLoss", 0, settingsFile.c_str()) == 1;
-            std::thread(pause_signal::run, base, bridge, stopEvent, spatial, focusPause).detach();
+            std::thread(pause_signal::run, base, bridge, stopEvent, spatial).detach();
         } catch (...) {
             logLine("[RadioTrial] Could not start pause synchronization.");
         }
@@ -627,6 +647,16 @@ void trial() {
     ULONGLONG nativeFallbackDeadline = 0;
     while (!radioStopping.load()) {
         ULONGLONG now = GetTickCount64();
+        if (now >= nextSettingsCheck) {
+            nextSettingsCheck = now + 500;
+            WIN32_FILE_ATTRIBUTE_DATA attributes{};
+            if (GetFileAttributesExW(settingsFile.c_str(), GetFileExInfoStandard, &attributes) &&
+                CompareFileTime(&attributes.ftLastWriteTime, &settingsStamp) != 0) {
+                settingsStamp = attributes.ftLastWriteTime;
+                readLiveSettings();
+                logLine("[RadioTrial] SpotifyRadio.ini changed; settings reloaded.");
+            }
+        }
         if (nativeBackendActive && metadataStaticAbiValid) {
             metadata_native::tick();
             selectorUiAvailable = metadata_native::ready();

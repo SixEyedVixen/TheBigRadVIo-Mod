@@ -145,7 +145,7 @@ jobs:
             "- Updated **YT Music Radio** wheel icon using the ``ytm-rs`` logo"
             "- Compatible with both upstream VODKA and the custom VODKA gyro-weather fork"
             ""
-            "See [docs/ytm-rs-integration.md](https://github.com/SixEyedVixen/VODKA-SpotifyRadio/blob/$($env:TAG)/docs/ytm-rs-integration.md) and [CHANGELOG.md](https://github.com/SixEyedVixen/VODKA-SpotifyRadio/blob/$($env:TAG)/CHANGELOG.md) for details."
+            "See [docs/ytm-rs-integration.md](https://github.com/SixEyedVixen/TheBigRadVIo-Mod/blob/$($env:TAG)/docs/ytm-rs-integration.md) and [CHANGELOG.md](https://github.com/SixEyedVixen/TheBigRadVIo-Mod/blob/$($env:TAG)/CHANGELOG.md) for details."
             ""
             "## SHA-256 Checksums"
             "- ``SpotifyRadioSetup.exe``: ``$($env:SETUP_SHA256)``"

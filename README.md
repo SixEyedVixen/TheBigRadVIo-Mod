@@ -6,7 +6,7 @@
 
 Spotify Radio is a Windows mod that brings your music to the game's radio wheel. It uses the WKTT station slot and supports Spotify desktop, YouTube Music through YTMDesktop or ytm-rs, and local files. Spotify, YTMDesktop and local music were tested in VODKA with both ViceHook and VISE. The maintainer confirmed the headphone switching and radio-wheel control fixes in-game.
 
-[Instalación en español / Installation in English](INSTALL.txt) · [Releases](https://github.com/SixEyedVixen/VODKA-SpotifyRadio/releases) · [ytm-rs integration](docs/ytm-rs-integration.md) · [Changelog](CHANGELOG.md) · [Credits and licenses](CREDITS.md)
+[Instalación en español / Installation in English](INSTALL.txt) · [Releases](https://github.com/SixEyedVixen/TheBigRadVIo-Mod/releases) · [ytm-rs integration](docs/ytm-rs-integration.md) · [Changelog](CHANGELOG.md) · [Credits and licenses](CREDITS.md)
 
 ## What’s new
 
@@ -33,7 +33,7 @@ Use Windows x64, the supported game's resources, and a runner with ViceHook or V
 
 ## Install, update or remove
 
-1. Download and verify `SpotifyRadioSetup.exe` (or `SpotifyRadio-<version>.zip`) from [Releases](https://github.com/SixEyedVixen/VODKA-SpotifyRadio/releases), built automatically via [GitHub Actions](.github/workflows/release.yml) (or build from source with `build.cmd` and `installer/Build.ps1`). Close the runner and Spotify Radio helpers, then open `SpotifyRadioSetup.exe`.
+1. Download and verify `SpotifyRadioSetup.exe` (or `SpotifyRadio-<version>.zip`) from [Releases](https://github.com/SixEyedVixen/TheBigRadVIo-Mod/releases), built automatically via [GitHub Actions](.github/workflows/release.yml) (or build from source with `build.cmd` and `installer/Build.ps1`). Close the runner and Spotify Radio helpers, then open `SpotifyRadioSetup.exe`.
 2. Select the runner folder and, if requested, the game folder. Choose ViceHook or VISE. Automatic detection is available when exactly one compatible loader is found.
 3. Choose **Install** or **Update** and configure the music source. To switch loaders later, select the other loader and choose **Change loader**. The installer deploys one adapter.
 4. Start the runner and tune to the station name associated with your source. To remove the mod later, close the runner and use **Uninstall**. The installer restores verified original resources when the last registered runner stops using them.
@@ -44,7 +44,7 @@ See the [bilingual installation guide](INSTALL.txt) for routing, updates and res
 
 With the game focused and the custom station selected and highlighted in the open radio selector, the **Standard** preset uses **RB / LB** (R1 / L1) to skip, **L3** to play or pause (hold 2 s to repeat the track), **Y / B** (Triangle / Circle) for volume, **RT / LT** to seek, **R3** to shuffle and **X** (Square) to switch source. The keyboard uses **L / J** skip, **K** play/pause, **U / M** volume, **] / [** seek, **Home** shuffle and **Page Down** source, on the wheel or with **Ctrl+Alt** anytime. `Preset=Classic` restores the old B / X layout; `AnytimeChords=1` adds View + button with the wheel closed. Bindings can be changed or disabled in `[Controls]` in `SpotifyRadio.ini`. The controls can respond late or miss an input, and desktop transport depends on the selected app’s media session.
 
-Audio may briefly cut out or fail to start on some combinations of game build, loader, source and device. If Spotify, YTMDesktop or ytm-rs is silent, check its alternate output with the runner closed. When reporting a reproducible issue, give the game build, loader and version, source, and steps. The installer’s **Diagnostics** export is preferable to publishing full personal logs. [Report an issue](https://github.com/SixEyedVixen/VODKA-SpotifyRadio/issues).
+Audio may briefly cut out or fail to start on some combinations of game build, loader, source and device. If Spotify, YTMDesktop or ytm-rs is silent, check its alternate output with the runner closed. When reporting a reproducible issue, give the game build, loader and version, source, and steps. The installer’s **Diagnostics** export is preferable to publishing full personal logs. [Report an issue](https://github.com/SixEyedVixen/TheBigRadVIo-Mod/issues).
 
 ## Source and documentation
 

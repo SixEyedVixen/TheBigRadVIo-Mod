@@ -14,7 +14,7 @@ Features modelled on [GTA6 Custom Radio](https://github.com/kunaiss/GTA-6-Custom
 - **Vehicles.** `[Vehicle] AutoTune` tunes a car to the station when you get in. `OutsidePlayback=DoubleTap` turns the radio off when you leave; double-tap exit (F / Y) to keep it playing outside. `NpcRadio` / `NpcChance` let nearby traffic play the station through the same spatial mixer.
 - **Pause rules.** `[Behavior] PauseOnFocusLoss=1` treats alt-tabbing like the pause menu.
 - **Your own branding.** `[Station] Name` names the station. A square `logo.png` next to `SpotifyRadio.ini` replaces the artwork; it is written to the game after the game closes and shows from the next launch.
-- **HUD.** A small strip shows volume, repeat, shuffle and the controls after each action (`[Card] Hud`). Most settings in `SpotifyRadio.ini` apply while playing.
+- **HUD.** A small strip shows volume, repeat, shuffle and the controls after each action (`[Card] Hud`). Source, volume and local-music settings in `SpotifyRadio.ini` apply while playing; the rest apply at the next game start.
 - **Update check.** Once a day the metadata helper asks GitHub for the newest release of this fork and shows a notice in game when one is newer. It sends only a generic client name. `[Updates] Check=0` turns it off.
 - Follow WKTT when its position moves during play, so the music no longer stops when the unlocked station count changes mid-session.
 - Not included: injecting audio into the game's own audio engine. The reference does this through unlicensed engine hooks; this release keeps the shared spatial mixer, which also plays traffic radio.
