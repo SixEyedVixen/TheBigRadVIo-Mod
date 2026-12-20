@@ -2,7 +2,7 @@
 
 ## 2.1.0-ytmrs.1
 
-Features modelled on [GTA6 Custom Radio](https://github.com/kunaiss/GTA-6-Custom-Radio-Station), written for this mod. None of this has been tested in game yet.
+Features modelled on [GTA6 Custom Radio](https://github.com/kunaiss/GTA-6-Custom-Radio-Station), written for this mod. Tested in game with ytm-rs on ViceHook: the station loads and plays. Please report any feature that misbehaves.
 
 - **Settings window.** While the game runs, a tray icon opens a settings window for the source, sound, controls, vehicle and display options. It writes only the values you change in `SpotifyRadio.ini`. `[UI] TrayIcon=0` hides the icon.
 - **Settings apply while playing.** The plugin and both helpers notice edits to `SpotifyRadio.ini`, from the window or a text editor, and apply them without a restart: source, volume, spatial mix and range, controls, vehicle options, station name, pause rules and the card. Turning controls or personal radios on or off still needs a restart.
