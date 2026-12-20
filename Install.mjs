@@ -58,7 +58,7 @@ function requireStopped(root) {
         identify], {encoding: 'utf8', windowsHide: true, env: {...process.env, SPOTIFY_RADIO_RUNNER_ROOT: root}});
     assert(list.status === 0, 'Unable to check running programs.');
     const active = list.stdout.split(/\r?\n/).map(name => name.trim()).filter(name =>
-        /^(?:larp(?!gpufixer$)\S*|vodka\S*|game_scarlett\S*|SpotifySpatialAudio|SpotifyRadioMetadata|spotify-radio-selected-runner)$/i.test(name));
+        /^(?:larp(?!gpufixer$)\S*|vodka\S*|tequila(?!-mods$)\S*|game_scarlett\S*|SpotifySpatialAudio|SpotifyRadioMetadata|spotify-radio-selected-runner)$/i.test(name));
     assert(!active.length, 'Setup stopped before making changes. Close the game runner and wait for the Spotify Radio helpers to exit. ' +
         'Keep Spotify desktop open for the audio command. Running: ' + [...new Set(active)].join(', ') + '.');
 }

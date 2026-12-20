@@ -9,7 +9,7 @@ internal static class RunnerIdentity {
     const string Vodka052Sha256 = "07EE3CDCC213AD32D77B9B8420ECD9F68546C7C1F04203A9DCAE4535E5A96912";
 
     static bool KnownName(string name) {
-        return Array.Exists(new[]{"larp.exe","vodka.exe","game_scarlett_master.exe"},
+        return Array.Exists(new[]{"larp.exe","vodka.exe","tequila.exe","game_scarlett_master.exe"},
             known => String.Equals(name, known, StringComparison.OrdinalIgnoreCase));
     }
 
