@@ -26,13 +26,18 @@
 #include "RadioLifetime.h"
 #include "AudioSource.h"
 #include "SpotifyRenderQueue.h"
+#include "ControlBridge.h"
+#include "MixerDuck.h"
+#include <shellapi.h>
 
 #pragma comment(lib, "avrt.lib")
+#pragma comment(lib, "shell32.lib")
 
 using Microsoft::WRL::ComPtr;
 using Microsoft::WRL::RuntimeClass;
 using Microsoft::WRL::RuntimeClassFlags;
 using Microsoft::WRL::ClassicCom;
+using radio_control::ControlLink;
 
 class Completion final : public RuntimeClass<RuntimeClassFlags<ClassicCom>,
     IActivateAudioInterfaceCompletionHandler, Microsoft::WRL::FtmBase> {
@@ -553,6 +558,284 @@ int checkSpotifyRoute(AudioRouting& routing, SpatialBridge* spatial, const Radio
     return SUCCEEDED(status) && submitted && (spatial || energy > 0) ? 0 : 5;
 }
 
+// ---- Volume Mixer mode: the player stays on the normal output, lowered in the mixer (MixerDuck.h) ----
+
+// The selected player's process when exactly one process tree of it is playing on an active output.
+DWORD findPlayer(IMMDeviceEnumerator& devices, const AudioSource& source) {
+    ComPtr<IMMDeviceCollection> all;
+    UINT count = 0;
+    if (FAILED(devices.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, &all)) || FAILED(all->GetCount(&count))) return 0;
+    for (UINT i = 0; i < count; ++i) {
+        ComPtr<IMMDevice> device;
+        if (FAILED(all->Item(i, &device))) continue;
+        HRESULT failure = S_OK;
+        const DWORD pid = desktopSession(device.Get(), failure, source);
+        if (pid && pid != 0xffffffff) return pid;
+    }
+    return 0;
+}
+
+bool processRunning(const AudioSource& source) {
+    const HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snapshot == INVALID_HANDLE_VALUE) return false;
+    PROCESSENTRY32W process{};
+    process.dwSize = sizeof(process);
+    bool found = false;
+    for (BOOL more = Process32FirstW(snapshot, &process); more && !found; more = Process32NextW(snapshot, &process)) {
+        if (source.mode == AudioSource::Mode::External) {
+            const auto* slash = wcsrchr(source.executable.c_str(), L'\\');
+            found = slash && !_wcsicmp(process.szExeFile, slash + 1);
+        } else {
+            found = !_wcsicmp(process.szExeFile, source.processName());
+        }
+    }
+    CloseHandle(snapshot);
+    return found;
+}
+
+std::wstring expandPath(const wchar_t* path) {
+    wchar_t expanded[MAX_PATH]{};
+    const DWORD size = ExpandEnvironmentStringsW(path, expanded, ARRAYSIZE(expanded));
+    return size && size <= ARRAYSIZE(expanded) ? std::wstring(expanded) : std::wstring{};
+}
+
+bool fileExists(const std::wstring& path) {
+    const DWORD attributes = path.empty() ? INVALID_FILE_ATTRIBUTES : GetFileAttributesW(path.c_str());
+    return attributes != INVALID_FILE_ATTRIBUTES && !(attributes & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+const wchar_t* playerSection(AudioSource::Mode mode) {
+    return mode == AudioSource::Mode::YTMusicDesktop ? L"YTMDesktop" :
+           mode == AudioSource::Mode::YTMRs ? L"YTMRs" : L"AudioRouting";
+}
+
+// [YTMRs] / [YTMDesktop] / [AudioRouting] PlayerPath, or where the player installs itself by default.
+std::wstring playerPath(const AudioSource& source, const wchar_t* ini) {
+    if (source.mode == AudioSource::Mode::External) return source.executable;
+    wchar_t configured[MAX_PATH]{};
+    GetPrivateProfileStringW(playerSection(source.mode), L"PlayerPath", L"", configured, ARRAYSIZE(configured), ini);
+    if (*configured) {
+        const auto path = expandPath(configured);
+        return fileExists(path) ? path : std::wstring{};
+    }
+    std::vector<const wchar_t*> defaults;
+    if (source.mode == AudioSource::Mode::Spotify) defaults = {L"%APPDATA%\\Spotify\\Spotify.exe"};
+    else if (source.mode == AudioSource::Mode::YTMusicDesktop)
+        defaults = {L"%LOCALAPPDATA%\\youtube_music_desktop_app\\youtube-music-desktop-app.exe",
+                    L"%LOCALAPPDATA%\\Programs\\youtube-music-desktop-app\\youtube-music-desktop-app.exe"};
+    for (const auto* candidate : defaults) {
+        const auto path = expandPath(candidate);
+        if (fileExists(path)) return path;
+    }
+    return {};
+}
+
+// [Source] LaunchPlayer=1: starts the selected player, minimized, when it is not running.
+void launchPlayer(const AudioSource& source, const wchar_t* ini) {
+    if (!source.isDesktopSource() || !GetPrivateProfileIntW(L"Source", L"LaunchPlayer", 0, ini) || processRunning(source))
+        return;
+    const auto path = playerPath(source, ini);
+    HINSTANCE result = nullptr;
+    if (!path.empty()) {
+        std::wstring folder = path.substr(0, path.find_last_of(L'\\'));
+        result = ShellExecuteW(nullptr, L"open", path.c_str(), nullptr, folder.c_str(), SW_SHOWMINNOACTIVE);
+    } else if (source.mode == AudioSource::Mode::Spotify) {
+        result = ShellExecuteW(nullptr, L"open", L"spotify:", nullptr, nullptr, SW_SHOWMINNOACTIVE); // Store version
+    }
+    std::printf("[source] Launch %ls: %s\n", source.processName(),
+                reinterpret_cast<INT_PTR>(result) > 32 ? "started" : "player not found; set PlayerPath in SpotifyRadio.ini");
+}
+
+// The sources the switch button can select right now: running, or installed when LaunchPlayer=1.
+LONG availableSources(const wchar_t* ini, const std::wstring& folder) {
+    LONG mask = 0;
+    const bool launch = GetPrivateProfileIntW(L"Source", L"LaunchPlayer", 0, ini) != 0;
+    const std::pair<LONG, AudioSource::Mode> players[]{{radio_control::Spotify, AudioSource::Mode::Spotify},
+        {radio_control::YTMRs, AudioSource::Mode::YTMRs}, {radio_control::YTMDesktop, AudioSource::Mode::YTMusicDesktop}};
+    for (const auto& [bit, mode] : players) {
+        const AudioSource source{mode, {}};
+        if (processRunning(source) || (launch && (!playerPath(source, ini).empty() || mode == AudioSource::Mode::Spotify)))
+            mask |= 1L << bit;
+    }
+    const DWORD attributes = folder.empty() ? INVALID_FILE_ATTRIBUTES : GetFileAttributesW(folder.c_str());
+    if (attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY)) mask |= 1L << radio_control::Folder;
+    return mask;
+}
+
+// [Source] Silence: endpoint (the player outputs to a muted device), mixer (the player is lowered in the Volume
+// Mixer) or auto (endpoint when the source has a SilentEndpointId, otherwise mixer).
+bool useMixer(const AudioSource& source, const wchar_t* ini) {
+    wchar_t silence[16]{};
+    GetPrivateProfileStringW(L"Source", L"Silence", L"auto", silence, ARRAYSIZE(silence), ini);
+    if (!_wcsicmp(silence, L"mixer")) return true;
+    if (!_wcsicmp(silence, L"endpoint")) return false;
+    wchar_t endpoint[512]{};
+    GetPrivateProfileStringW(playerSection(source.mode), L"SilentEndpointId", L"", endpoint, ARRAYSIZE(endpoint), ini);
+    return !*endpoint;
+}
+
+float mixerLevel(const wchar_t* ini) {
+    wchar_t text[16]{};
+    GetPrivateProfileStringW(L"Source", L"MixerLevel", L"0.1", text, ARRAYSIZE(text), ini);
+    return std::clamp(static_cast<float>(_wtof(text)), 0.01f, 5.0f) / 100.0f; // percent in the INI
+}
+
+int runMixerCapture(const AudioSource& source, const wchar_t* ini, SpatialBridge& spatial, const RadioLifetime& session,
+                    const std::atomic<float>& volume, int& previousStatus) {
+    ComPtr<IMMDeviceEnumerator> devices;
+    if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&devices))))
+        return 1;
+    const DWORD target = findPlayer(*devices.Get(), source);
+    if (!target) {
+        if (previousStatus != 6) std::printf("Waiting for %ls to play (Volume Mixer mode).\n", source.processName());
+        previousStatus = 6;
+        return 3;
+    }
+    previousStatus = 0;
+    MixerDuck duck(ini, source, mixerLevel(ini));
+    std::atomic<float> compensation{duck.apply(*devices.Get(), target)};
+    ComPtr<IXAudio2> audio;
+    IXAudio2MasteringVoice* master = nullptr;
+    HRESULT status = XAudio2Create(&audio);
+    if (SUCCEEDED(status)) status = audio->CreateMasteringVoice(&master, 2, 44100);
+    if (FAILED(status)) {
+        std::printf("Could not open the main Windows output for XAudio2 (%08lx).\n", status);
+        return 4;
+    }
+    const WAVEFORMATEX pcmFormat{WAVE_FORMAT_PCM, 2, 44100, 176400, 4, 16, 0};
+    const WAVEFORMATEX floatFormat{WAVE_FORMAT_IEEE_FLOAT, 2, 44100, 352800, 8, 32, 0};
+    IXAudio2SourceVoice* voice = nullptr;
+    status = audio->CreateSourceVoice(&voice, &pcmFormat);
+    unsigned captured = 0, submitted = 0;
+    if (SUCCEEDED(status)) {
+        ComPtr<IAudioClient> capture;
+        HANDLE samplesReady = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+        status = openProcessCapture(target, capture);
+        if (SUCCEEDED(status))
+            status = capture->Initialize(AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_LOOPBACK |
+                (samplesReady ? AUDCLNT_STREAMFLAGS_EVENTCALLBACK : 0), samplesReady ? 0 : 2000000, 0, &floatFormat, nullptr);
+        if (SUCCEEDED(status) && samplesReady) status = capture->SetEventHandle(samplesReady);
+        ComPtr<IAudioCaptureClient> reader;
+        if (SUCCEEDED(status)) status = capture->GetService(IID_PPV_ARGS(&reader));
+        if (SUCCEEDED(status)) status = capture->Start();
+        if (SUCCEEDED(status))
+            std::printf("Spatial %ls active: Volume Mixer mode, player lowered to %.2f%%.\n", source.processName(),
+                        duck.level() * 100);
+        else std::printf("[mixer] capture failed hr=%08lx\n", status);
+        using RenderBuffers = std::array<std::array<short, 2 * SpotifyRenderQueue::slotFrames>, SpotifyRenderQueue::slotCount>;
+        const std::unique_ptr<RenderBuffers> buffers(new (std::nothrow) RenderBuffers{});
+        std::vector<short> converted(2 * SpotifyRenderQueue::slotFrames);
+        if (!buffers) status = E_OUTOFMEMORY;
+        SpotifyRenderQueue queue;
+        spotify_radio::SpatialProcessor processor(spotify_radio::SpatialSettings::load(ini, source.mode));
+        SpatialReader spatialReader;
+        bool receiverMuted = false, sourceStarted = false;
+        const HANDLE playerProcess = OpenProcess(SYNCHRONIZE, FALSE, target);
+        const HANDLE stopCheck = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        std::atomic<bool> valid{true};
+        std::thread check;
+        if (SUCCEEDED(status) && stopCheck) {
+            check = std::thread([&] {
+                if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED))) { valid = false; return; }
+                {
+                    ComPtr<IMMDeviceEnumerator> checkDevices;
+                    if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_INPROC_SERVER,
+                                                IID_PPV_ARGS(&checkDevices)))) valid = false;
+                    // New sessions of the player (a new tab, a restarted renderer) are lowered too.
+                    else while (WaitForSingleObject(stopCheck, 1000) == WAIT_TIMEOUT)
+                        compensation.store(duck.apply(*checkDevices.Get(), target), std::memory_order_relaxed);
+                }
+                CoUninitialize();
+            });
+        }
+        if (SUCCEEDED(status)) {
+            const AudioThreadPriority priority;
+            while (SUCCEEDED(status) && session.alive() && valid.load()) {
+                if (playerProcess && WaitForSingleObject(playerProcess, 0) != WAIT_TIMEOUT) break;
+                const auto playback = spatialReader.read(spatial);
+                if (playback.mute != receiverMuted) {
+                    status = voice->SetVolume(playback.mute ? 0.0f : 1.0f);
+                    if (FAILED(status)) break;
+                    receiverMuted = playback.mute;
+                    if (receiverMuted && !sourceStarted && FAILED(status = voice->FlushSourceBuffers())) break;
+                }
+                UINT32 frames = 0;
+                HRESULT nextPacket = S_OK;
+                while (SUCCEEDED(nextPacket = reader->GetNextPacketSize(&frames)) && frames) {
+                    BYTE* data = nullptr;
+                    DWORD flags = 0;
+                    status = reader->GetBuffer(&data, &frames, &flags, nullptr, nullptr);
+                    if (FAILED(status) || !frames) break;
+                    ++captured;
+                    XAUDIO2_VOICE_STATE state{};
+                    voice->GetState(&state, XAUDIO2_VOICE_NOSAMPLESPLAYED);
+                    queue.retire(state.BuffersQueued);
+                    const bool fits = queue.fits(frames);
+                    bool render = fits && !playback.paused;
+                    if (render) {
+                        const bool silent = !data || (flags & AUDCLNT_BUFFERFLAGS_SILENT);
+                        if (!silent) {
+                            const float scale = compensation.load(std::memory_order_relaxed) * 32767.0f;
+                            const auto* input = reinterpret_cast<const float*>(data);
+                            for (UINT32 i = 0; i < 2 * frames; ++i) {
+                                const float sample = input[i] * scale;
+                                converted[i] = static_cast<short>(std::lround(std::clamp(sample, -32768.0f, 32767.0f)));
+                            }
+                        }
+                        processor.setRadioVolume(volume.load(std::memory_order_relaxed));
+                        render = processor.render(receiverMuted || silent ? nullptr : converted.data(),
+                                                  (*buffers)[queue.nextSlot()].data(), frames, playback.gain, playback.mode);
+                    }
+                    status = reader->ReleaseBuffer(frames);
+                    if (FAILED(status)) break;
+                    if (render) {
+                        if (sourceStarted && queue.empty()) {
+                            if (FAILED(status = voice->Stop())) break;
+                            sourceStarted = false;
+                        }
+                        XAUDIO2_BUFFER buffer{};
+                        buffer.AudioBytes = frames * 4;
+                        buffer.pAudioData = reinterpret_cast<const BYTE*>((*buffers)[queue.nextSlot()].data());
+                        if (SUCCEEDED(voice->SubmitSourceBuffer(&buffer))) {
+                            queue.submitted(frames);
+                            ++submitted;
+                            if (!sourceStarted && queue.ready()) {
+                                if (FAILED(status = voice->Start())) break;
+                                sourceStarted = true;
+                            }
+                        }
+                    } else if (!fits && !playback.paused) {
+                        if (!sourceStarted && !queue.empty() && frames <= SpotifyRenderQueue::slotFrames) {
+                            if (FAILED(status = voice->Start())) break;
+                            sourceStarted = true;
+                        }
+                    } else if (!sourceStarted && !queue.empty()) {
+                        if (FAILED(status = voice->FlushSourceBuffers())) break;
+                    }
+                }
+                if (FAILED(nextPacket)) status = nextPacket;
+                if (FAILED(status)) break;
+                if (samplesReady) WaitForSingleObject(samplesReady, 10);
+                else Sleep(10);
+            }
+        }
+        if (stopCheck) SetEvent(stopCheck);
+        if (check.joinable()) check.join();
+        if (stopCheck) CloseHandle(stopCheck);
+        if (playerProcess) CloseHandle(playerProcess);
+        if (capture) capture->Stop();
+        voice->DestroyVoice();
+        reader.Reset();
+        capture.Reset();
+        if (samplesReady) CloseHandle(samplesReady);
+    }
+    master->DestroyVoice();
+    duck.restore();
+    std::printf("%ls mixer capture -> XAudio2: hr=%08lx capture=%u output=%u\n", source.processName(), status, captured,
+                submitted);
+    return SUCCEEDED(status) && submitted ? 0 : 5;
+}
+
 bool checkSpatialProcessor() {
     using namespace spotify_radio;
     const auto config = SpatialSettings::load();
@@ -735,6 +1018,9 @@ void renderFolder(const RadioLifetime& game, SpatialBridge& spatial, folder_radi
                     auto& pcm = buffers[queue.nextSlot()];
                     const unsigned block = got ? static_cast<unsigned>(got) : frames;
                     processor.setRadioVolume(volume.load(std::memory_order_relaxed));
+                    float trackGain = 1.0f;
+                    const bool gainKnown = got && player.trackGain(trackGain);
+                    processor.setTrackGain(gainKnown, trackGain);
                     if (!processor.render(got ? input.data() : nullptr, pcm.data(), block,
                                           playback.gain, playback.mode)) break;
                     XAUDIO2_BUFFER buffer{};
@@ -768,7 +1054,8 @@ void renderFolder(const RadioLifetime& game, SpatialBridge& spatial, folder_radi
     CoUninitialize();
 }
 
-int runFolderMode(DWORD pid, const RadioLifetime& game, SpatialBridge* spatial, const std::wstring& ini) {
+int runFolderMode(DWORD pid, const RadioLifetime& game, SpatialBridge* spatial, const std::wstring& ini,
+                  std::atomic<float>* sharedVolume = nullptr, ControlLink* control = nullptr) {
     std::printf("Folder music mode.\n");
     wchar_t name[80]{};
     swprintf_s(name, L"Local\\LarpRadioFolder-%lu", pid);
@@ -790,13 +1077,21 @@ int runFolderMode(DWORD pid, const RadioLifetime& game, SpatialBridge* spatial, 
     constexpr auto modeFolder = AudioSource::Mode::Folder;
     const auto initialSettings = spotify_radio::SpatialSettings::load(ini.c_str(), modeFolder);
     const spotify_radio::RadioVolumeSetting volumeSetting(modeFolder);
-    std::atomic<float> radioVolume{initialSettings.radioVolume};
+    std::atomic<float> localVolume{initialSettings.radioVolume};
+    std::atomic<float>& radioVolume = sharedVolume ? *sharedVolume : localVolume;
     const auto applyIni = [&] {
         const bool shuffle = GetPrivateProfileIntW(L"Source", L"Shuffle", 1, ini.c_str()) != 0;
         const bool sub = GetPrivateProfileIntW(L"Source", L"Subfolders", 0, ini.c_str()) != 0;
         const auto folder = sourceFolder(ini);
         const bool cover = GetPrivateProfileIntW(L"Card", L"Enabled", 0, ini.c_str()) == 1;
         player.configure(folder, shuffle, sub, cover);
+        wchar_t gainMode[16]{};
+        GetPrivateProfileStringW(L"Source", L"ReplayGain", L"track", gainMode, ARRAYSIZE(gainMode), ini.c_str());
+        const int gain = !_wcsicmp(gainMode, L"album") ? 2 : !_wcsicmp(gainMode, L"off") ? 0 : 1;
+        const int repeatCount = static_cast<int>(GetPrivateProfileIntW(L"Source", L"RepeatCount", 0, ini.c_str()));
+        const bool measure = GetPrivateProfileIntW(L"Source", L"Loudness", 1, ini.c_str()) != 0;
+        const auto cache = measure ? ini.substr(0, ini.find_last_of(L"\\/") + 1) + L"loudness.txt" : std::wstring{};
+        player.setOptions(gain, repeatCount, cache);
         radioVolume.store(volumeSetting.read(ini.c_str()), std::memory_order_relaxed);
         std::printf("Folder: %ls (shuffle=%d subfolders=%d)\n", folder.empty() ? L"(not set)" : folder.c_str(), shuffle, sub);
     };
@@ -808,7 +1103,6 @@ int runFolderMode(DWORD pid, const RadioLifetime& game, SpatialBridge* spatial, 
     std::thread audio([&] { renderFolder(game, *spatial, player, initialSettings, radioVolume, diagnostics); });
     ULONGLONG nextIni = 0, nextPublish = 0;
     FILETIME seen{};
-    folder_radio::ControlInput controls(ini);
     std::string wheelTitle = "\x01", wheelArtist;
     bool pausedByGame = false, pausedByReceiver = false;
     LONG lastDeviceCommand = 0;
@@ -830,13 +1124,24 @@ int runFolderMode(DWORD pid, const RadioLifetime& game, SpatialBridge* spatial, 
         readSpatialSample(*spatial, inputState);
         const auto age = inputState.ageAt(now);
         const bool selected = (inputState.mode & selectedMode) && inputState.tick && age <= spatialSampleMaxAge;
-        {
-            const auto pressed = controls.pollLegacy(pid, selected);
-            if (pressed & 1) cmd |= player.playing() ? folder_radio::kPause : folder_radio::kPlay;
-            if (pressed & 24) {
-                const float change = ((pressed & 8) ? 0.05f : 0.0f) - ((pressed & 16) ? 0.05f : 0.0f);
-                volumeSetting.adjust(ini.c_str(), change, radioVolume);
+        if (auto* link = control ? control->get() : nullptr) {
+            const LONG extra = InterlockedExchange(&link->commands, 0);
+            if (extra & radio_control::kRepeatToggle) {
+                const int state = player.toggleRepeat();
+                std::printf("[folder] Repeat %s.\n", state ? "on" : "off");
+                radio_control::announce(*link, radio_control::Repeat);
             }
+            if (extra & radio_control::kShuffleToggle) {
+                const bool shuffled = player.toggleShuffle();
+                std::printf("[folder] Shuffle %s for this session.\n", shuffled ? "on" : "off");
+                radio_control::announce(*link, radio_control::Shuffle);
+            }
+            if (const LONG seconds = InterlockedExchange(&link->seekSeconds, 0)) {
+                player.seekBy(static_cast<long long>(seconds) * 1000);
+                radio_control::announce(*link, seconds > 0 ? radio_control::SeekForward : radio_control::SeekBack);
+            }
+            InterlockedExchange(&link->repeat, player.repeatState());
+            InterlockedExchange(&link->shuffle, player.shuffled() ? 1 : 0);
         }
         if (cmd) {
             player.command(cmd);
@@ -893,7 +1198,7 @@ int runFolderMode(DWORD pid, const RadioLifetime& game, SpatialBridge* spatial, 
             }
         }
         const bool selector = selected && (inputState.mode & radioSelectorMode) && age <= 150;
-        if (!game.alive(selector && controls.isEnabled() ? folder_radio::selectorInputInterval : 25)) break;
+        if (!game.alive(selector ? folder_radio::selectorInputInterval : 25)) break;
     }
     audio.join();
     diagnostics.report();
@@ -933,43 +1238,6 @@ int folderTest(const std::wstring& folder, int seconds) {
     }
     std::printf("decoded frames=%lld (%.1f s of audio in %d s) status=%ld\n", total, total / 44100.0, seconds, bridge.status);
     return total > 44100 ? 0 : 1;
-}
-
-void appControls(DWORD pid, const RadioLifetime& game, SpatialBridge& spatial, const std::wstring& ini,
-                 folder_radio::ControlInput controls, std::atomic<float>& volume, spotify_radio::RadioVolumeSetting setting) {
-    HANDLE map = nullptr;
-    volatile LONG* wheel = nullptr;
-    const auto name = L"Local\\LarpSpotifyRadio-" + std::to_wstring(pid);
-    const auto transportName = L"Local\\SpotifyRadio-Transport-" + std::to_wstring(pid);
-    const HANDLE transportReady = CreateEventW(nullptr, FALSE, FALSE, transportName.c_str());
-    DWORD interval = 30;
-    SpatialSample inputState{};
-    while (game.alive(interval)) {
-        readSpatialSample(spatial, inputState);
-        const auto age = inputState.ageAt(GetTickCount64());
-        const bool selected = (inputState.mode & selectedMode) && inputState.tick && age <= spatialSampleMaxAge;
-        const bool selector = selected && (inputState.mode & radioSelectorMode) && age <= 150;
-        interval = selector ? folder_radio::selectorInputInterval : 30;
-        const auto pressed = controls.pollLegacy(pid, selected);
-        if (!pressed) continue;
-        if (pressed & 7) {
-            if (!map) {
-                map = OpenFileMappingW(FILE_MAP_WRITE, FALSE, name.c_str());
-                if (map) wheel = static_cast<volatile LONG*>(MapViewOfFile(map, FILE_MAP_WRITE, 0, 0, 424));
-            }
-            if (wheel) {
-                folder_radio::publishDesktopCommand(wheel[104], pressed);
-                if (transportReady) SetEvent(transportReady);
-            }
-        }
-        if (pressed & 24) {
-            const float change = ((pressed & 8) ? 0.05f : 0.0f) - ((pressed & 16) ? 0.05f : 0.0f);
-            setting.adjust(ini.c_str(), change, volume);
-        }
-    }
-    if (transportReady) CloseHandle(transportReady);
-    if (wheel) UnmapViewOfFile(const_cast<LONG*>(wheel));
-    if (map) CloseHandle(map);
 }
 
 int main(int argc, char** argv) {
@@ -1047,42 +1315,108 @@ int main(int argc, char** argv) {
     const HANDLE mapping = OpenFileMappingW(FILE_MAP_WRITE, FALSE, name);
     auto* spatial = mapping ? static_cast<SpatialBridge*>(MapViewOfFile(mapping, FILE_MAP_WRITE, 0, 0,
                                                                          sizeof(SpatialBridge))) : nullptr;
-    const auto source = AudioSource::load(ini.c_str());
-    int result = (game && spatial && source.mode != AudioSource::Mode::Disabled) ? 0 : 3;
-    if (result == 0) {
+    if (!game || !spatial) {
+        if (spatial) UnmapViewOfFile(spatial);
+        if (mapping) CloseHandle(mapping);
+        RoUninitialize();
+        return 3;
+    }
+    ControlLink control(pid);
+    {
+        // Player levels a crashed helper left lowered in the Volume Mixer.
+        ComPtr<IMMDeviceEnumerator> devices;
+        if (SUCCEEDED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&devices))))
+            MixerDuck(ini.c_str(), AudioSource{}, 0.001f).recover(*devices.Get());
+    }
+    // A source switch (the plugin writes [Source] Mode) ends the current session and starts the next one.
+    const HANDLE switched = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    std::atomic<LONG> runningSource{-2};
+    std::atomic<float> volume{1.0f};
+    std::atomic<int> volumeMode{-1};
+    std::thread watcher([&] {
+        ULONGLONG nextSources = 0;
+        while (game.alive(250)) {
+            wchar_t mode[32]{};
+            GetPrivateProfileStringW(L"Source", L"Mode", L"app", mode, ARRAYSIZE(mode), ini.c_str());
+            const LONG wanted = radio_control::sourceFromMode(mode);
+            const LONG running = runningSource.load();
+            if (running != -2 && wanted != running && switched) SetEvent(switched);
+            auto* bridge = control.get();
+            if (!bridge) continue;
+            const ULONGLONG now = GetTickCount64();
+            if (now >= nextSources) {
+                nextSources = now + 2000;
+                InterlockedExchange(&bridge->sources, availableSources(ini.c_str(), sourceFolder(ini)));
+            }
+            const int current = volumeMode.load();
+            if (current >= 0) {
+                const spotify_radio::RadioVolumeSetting setting(static_cast<AudioSource::Mode>(current));
+                if (const LONG steps = InterlockedExchange(&bridge->volumeSteps, 0)) {
+                    setting.adjust(ini.c_str(), 0.05f * static_cast<float>(steps), volume);
+                    radio_control::announce(*bridge, steps > 0 ? radio_control::VolumeUp : radio_control::VolumeDown);
+                }
+                InterlockedExchange(&bridge->volumePercent, std::lround(volume.load() * 100.0f));
+            }
+        }
+    });
+    int result = 0;
+    while (game.alive()) {
+        if (switched) ResetEvent(switched);
+        const auto source = AudioSource::load(ini.c_str());
+        wchar_t mode[32]{};
+        GetPrivateProfileStringW(L"Source", L"Mode", L"app", mode, ARRAYSIZE(mode), ini.c_str());
+        const LONG sourceId = radio_control::sourceFromMode(mode);
+        runningSource = sourceId;
+        const spotify_radio::RadioVolumeSetting setting(source.mode);
+        volume = setting.read(ini.c_str());
+        volumeMode = source.mode == AudioSource::Mode::Disabled ? -1 : static_cast<int>(source.mode);
+        if (auto* bridge = control.get()) {
+            InterlockedExchange(&bridge->source, sourceId);
+            InterlockedExchange(&bridge->repeat, 0);
+            InterlockedExchange(&bridge->shuffle, 0);
+        }
+        const RadioLifetime session(pid, switched);
         const auto settings = spotify_radio::SpatialSettings::load(ini.c_str(), source.mode);
         std::printf("[spatial] source=%d volume=%.3f interior=%.3f exterior=%.3f range=%.1f targetRms=%.3f fadeMs=%.0f\n",
             static_cast<int>(source.mode), settings.radioVolume, settings.interior, settings.exterior,
             settings.range, settings.targetRms, settings.fadeMs);
-    }
-    if (game && spatial && source.mode == AudioSource::Mode::Folder) {
-        result = runFolderMode(pid, game, spatial, ini);
-    } else if (game && spatial && source.isDesktopSource()) {
-        SetLastError(ERROR_SUCCESS);
-        const HANDLE owner = CreateMutexW(nullptr, TRUE, L"Local\\LarpSpotifyAudioRouteOwner");
-        if (owner && GetLastError() != ERROR_ALREADY_EXISTS) {
-            AudioRouting routing(ini.c_str());
-            const spotify_radio::RadioVolumeSetting setting(source.mode);
-            std::atomic<float> volume{setting.read(ini.c_str())};
-            const folder_radio::ControlInput bindings(ini);
-            std::thread input;
-            if (bindings.isEnabled())
-                input = std::thread(appControls, pid, std::cref(game), std::ref(*spatial), std::cref(ini), bindings,
-                    std::ref(volume), setting);
-            int previousStatus = 0;
-            std::wstring checkedSink;
-            bool sinkCaptures = false;
-            while (game.alive()) {
-                checkSpotifyRoute(routing, spatial, &game, previousStatus, checkedSink, sinkCaptures, &volume);
-                if (!game.alive(2000)) break;
+        if (source.mode == AudioSource::Mode::Folder) {
+            result = runFolderMode(pid, session, spatial, ini, &volume, &control);
+        } else if (source.isDesktopSource()) {
+            launchPlayer(source, ini.c_str());
+            SetLastError(ERROR_SUCCESS);
+            const HANDLE owner = CreateMutexW(nullptr, TRUE, L"Local\\LarpSpotifyAudioRouteOwner");
+            if (owner && GetLastError() != ERROR_ALREADY_EXISTS) {
+                const bool mixer = useMixer(source, ini.c_str());
+                std::printf("[source] %ls via %s.\n", source.processName(), mixer ? "the Volume Mixer" : "a muted output");
+                AudioRouting routing(ini.c_str());
+                int previousStatus = 0;
+                std::wstring checkedSink;
+                bool sinkCaptures = false;
+                while (session.alive()) {
+                    if (mixer) runMixerCapture(source, ini.c_str(), *spatial, session, volume, previousStatus);
+                    else checkSpotifyRoute(routing, spatial, &session, previousStatus, checkedSink, sinkCaptures, &volume);
+                    if (!session.alive(2000)) break;
+                }
+            } else {
+                std::printf("Another Spotify Radio helper owns the audio route.\n");
+                session.alive(INFINITE);
             }
-            if (input.joinable()) input.join();
+            if (owner) CloseHandle(owner);
+        } else {
+            std::printf("Invalid media source configuration.\n");
+            result = 3;
+            session.alive(INFINITE); // until the source is changed or the game ends
         }
-        if (owner) CloseHandle(owner);
+        runningSource = -2;
+        volumeMode = -1;
+        if (auto* bridge = control.get()) InterlockedExchange(&bridge->source, -1);
+        if (game.alive()) std::printf("[source] Switching source.\n");
     }
-    if (spatial) UnmapViewOfFile(spatial);
-    if (mapping) CloseHandle(mapping);
-    if (source.mode == AudioSource::Mode::Disabled) std::printf("Invalid media source configuration.\n");
+    if (watcher.joinable()) watcher.join();
+    if (switched) CloseHandle(switched);
+    UnmapViewOfFile(spatial);
+    CloseHandle(mapping);
     RoUninitialize();
     return result;
 }

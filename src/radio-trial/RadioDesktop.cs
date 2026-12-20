@@ -23,6 +23,16 @@ internal static class RadioDesktop {
     static readonly object logLock=new object();
     static StreamWriter log;
     static CardState cardState;
+    static ControlLink control;
+    static readonly object controlLock=new object();
+    static int gamePid;
+
+    static ControlLink Control() {
+        lock(controlLock) {
+            if(control==null && gamePid>0) control=ControlLink.Open(gamePid);
+            return control;
+        }
+    }
 
     [DllImport("kernel32.dll")] static extern ulong GetTickCount64();
 
@@ -141,8 +151,11 @@ internal static class RadioDesktop {
             GlobalSystemMediaTransportControlsSession owner=null;
             bool receiverOwned=false, sawPaused=false, inMenu=false, seenReceiver=false;
             int lastDevice=0, lastCommand=0;
+            ulong nextExtras=0;
             var wakes=transportReady==null ? new WaitHandle[]{stop} : new WaitHandle[]{stop,transportReady};
             while (WaitHandle.WaitAny(wakes,100)!=0) {
+                try { DesktopExtras(manager,filter,ref nextExtras); }
+                catch(Exception e) { Note("Media extras failed: "+e.GetBaseException().Message); }
                 int gameState=view.ReadInt32(28);
                 bool entered=gameState==2&&!inMenu;
                 if (gameState!=0) inMenu=gameState==2;
@@ -211,6 +224,47 @@ internal static class RadioDesktop {
                 owner.GetPlaybackInfo().PlaybackStatus==GlobalSystemMediaTransportControlsSessionPlaybackStatus.Paused)
                 ChangePlayback(owner,true);
         } catch(Exception e) { Note("Media pause control unavailable: "+e.GetBaseException().Message); }
+    }
+
+    // Seek, repeat and shuffle for desktop players, through Windows media controls.
+    static void DesktopExtras(GlobalSystemMediaTransportControlsSessionManager manager,
+                              Func<GlobalSystemMediaTransportControlsSession,bool> filter, ref ulong nextState) {
+        var link=Control();
+        if(link==null)return;
+        int commands=link.Take(ControlLink.Commands), seek=link.Take(ControlLink.SeekSeconds);
+        ulong now=GetTickCount64();
+        if(commands==0 && seek==0 && now<nextState)return;
+        nextState=now+1000;
+        var session=UniqueSession(manager,filter);
+        if(session==null)return;
+        var info=session.GetPlaybackInfo();
+        if(seek!=0) {
+            var timeline=session.GetTimelineProperties();
+            var position=timeline.Position;
+            // Players refresh Position only now and then; it is the position at LastUpdatedTime.
+            if(info.PlaybackStatus==GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing && timeline.LastUpdatedTime.Year>2000) {
+                var elapsed=DateTimeOffset.Now-timeline.LastUpdatedTime;
+                if(elapsed>TimeSpan.Zero && elapsed<TimeSpan.FromHours(6))position+=elapsed;
+            }
+            var target=position+TimeSpan.FromSeconds(seek);
+            if(target<timeline.StartTime)target=timeline.StartTime;
+            if(timeline.EndTime>timeline.StartTime && target>timeline.EndTime)target=timeline.EndTime;
+            if(info.Controls.IsPlaybackPositionEnabled) session.TryChangePlaybackPositionAsync(target.Ticks).AsTask().Wait(750);
+            link.Announce(seek>0?ControlLink.ActionSeekForward:ControlLink.ActionSeekBack);
+        }
+        if((commands&ControlLink.RepeatToggle)!=0 && info.Controls.IsRepeatEnabled) {
+            var next=info.AutoRepeatMode==Windows.Media.MediaPlaybackAutoRepeatMode.Track ?
+                Windows.Media.MediaPlaybackAutoRepeatMode.None : Windows.Media.MediaPlaybackAutoRepeatMode.Track;
+            session.TryChangeAutoRepeatModeAsync(next).AsTask().Wait(750);
+            link.Announce(ControlLink.ActionRepeat);
+        }
+        if((commands&ControlLink.ShuffleToggle)!=0 && info.Controls.IsShuffleEnabled) {
+            session.TryChangeShuffleActiveAsync(!(info.IsShuffleActive??false)).AsTask().Wait(750);
+            link.Announce(ControlLink.ActionShuffle);
+        }
+        info=session.GetPlaybackInfo();
+        link.Write(ControlLink.Repeat,info.AutoRepeatMode==Windows.Media.MediaPlaybackAutoRepeatMode.Track?-1:0);
+        link.Write(ControlLink.Shuffle,(info.IsShuffleActive??false)?1:0);
     }
 
     static bool ShouldResumePause(bool receiverOwned, bool inMenu, int mode, bool sawPaused) {
@@ -360,7 +414,7 @@ internal static class RadioDesktop {
         };
         return new CardSettings {Enabled=read("Enabled",0,0,1)==1, AutoShow=read("AutoShow",1,0,1)==1,
             X=read("X",95,0,100), Y=read("Y",13,0,100), Scale=read("Size",20,12,35),
-            Opacity=read("Opacity",94,25,100), Seconds=read("DurationSeconds",6,1,30)};
+            Opacity=read("Opacity",94,25,100), Seconds=read("DurationSeconds",6,1,30), Hud=read("Hud",1,0,1)==1};
     }
 
     // YouTube Music apps can advance their window caption while Windows still reports the previous
@@ -591,6 +645,13 @@ internal static class RadioDesktop {
     static int SelfTest() {
         var defaults=ReadCardSettings(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "missing-card-config"));
         if(defaults.Enabled||!defaults.AutoShow||defaults.Seconds!=6||defaults.Opacity!=94)return 16;
+        if(!defaults.Hud)return 17;
+        if(!UpdateCheck.Newer("v2.1.0-ytmrs.2","2.1.0-ytmrs.1")||UpdateCheck.Newer("v2.0.9","2.1.0-ytmrs.1")||
+           !UpdateCheck.Newer("v2.2.0","2.1.0-ytmrs.9")||UpdateCheck.Newer("nightly","2.1.0-ytmrs.1"))return 18;
+        if(UpdateCheck.Newest("[{\"tag_name\":\"v2.0.1-ytmrs.2\"},{\"tag_name\":\"v2.1.0-ytmrs.3\"},{\"tag_name\":\"x\"}]")!="v2.1.0-ytmrs.3")return 19;
+        var logoPixels=new byte[256*256*3];
+        for(int i=0;i<logoPixels.Length;++i)logoPixels[i]=(byte)(i*7);
+        if(LogoPatch.Encode(logoPixels).Length!=32768)return 20;
         string root = Path.GetFullPath("Test LARP");
         string bin = Path.Combine(root, "bin");
         string executable = Path.Combine(bin, "larp.exe");
@@ -678,8 +739,8 @@ internal static class RadioDesktop {
         return String.Equals(mode.ToString(), "folder", StringComparison.OrdinalIgnoreCase);
     }
 
-    static void WaitForGame(Process game, EventWaitHandle lifetime, MemoryMappedViewAccessor view, bool folderMode, CardSettings settings) {
-        if (!settings.Enabled) {
+    static void WaitForGame(Process game, EventWaitHandle lifetime, MemoryMappedViewAccessor view, Func<bool> folderMode, CardSettings settings) {
+        if (!settings.Enabled && !settings.Hud) {
             while(!game.WaitForExit(350)&&!lifetime.WaitOne(0)) {}
             return;
         }
@@ -687,12 +748,64 @@ internal static class RadioDesktop {
     }
 
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-    static void ShowCard(Process game, EventWaitHandle lifetime, MemoryMappedViewAccessor view, bool folderMode, CardSettings settings) {
+    static void ShowCard(Process game, EventWaitHandle lifetime, MemoryMappedViewAccessor view, Func<bool> folderMode, CardSettings settings) {
         Application.EnableVisualStyles();
-        using(var card=new MediaCard(settings,game,lifetime,view,folderMode,()=>Volatile.Read(ref cardState))) {
+        using(var card=new MediaCard(settings,game,lifetime,view,folderMode,()=>Volatile.Read(ref cardState),Control)) {
             card.FormClosed+=(sender,args)=>Application.ExitThread();
             Application.Run();
         }
+    }
+
+    // Starts the media workers for [Source] Mode and restarts them when the plugin switches the source.
+    static void Supervise(string folder, string name, int pid, MemoryMappedViewAccessor view, CardSettings card,
+                          Process game, EventWaitHandle lifetime, WaitHandle shutdown, Action<bool> reportLocal) {
+        string running=null;
+        ManualResetEvent stop=null;
+        EventWaitHandle transportReady=null;
+        Thread metadata=null, pause=null;
+        Action stopWorkers=()=>{
+            if(stop==null)return;
+            stop.Set();
+            bool pauseStopped=pause==null||pause.Join(1100);
+            if(pauseStopped&&transportReady!=null)transportReady.Dispose();
+            if((metadata==null||metadata.Join(1000))&&pauseStopped)stop.Dispose();
+            stop=null; transportReady=null; metadata=null; pause=null;
+        };
+        try {
+            do {
+                if(game.HasExited||lifetime.WaitOne(0))break;
+                string selectedSource=Option(folder,"Source","Mode","app").ToLowerInvariant();
+                if(selectedSource==running)continue;
+                stopWorkers();
+                if(running!=null)Note("Source switched to "+selectedSource+".");
+                running=selectedSource;
+                bool local=selectedSource=="folder"||selectedSource=="local";
+                reportLocal(local);
+                Volatile.Write(ref cardState,null);
+                if(local)continue;
+                stop=new ManualResetEvent(false);
+                var workerStop=stop;
+                transportReady=OpenTransportEvent(pid);
+                var workerTransport=transportReady;
+                var filter=SessionFilter(folder);
+                bool ytmDesktopMode=selectedSource=="ytmdesktop";
+                bool ytmRsMode=selectedSource=="ytmrs"||selectedSource=="ytm-rs";
+                string label=selectedSource=="external" ?
+                    Path.GetFileNameWithoutExtension(Option(folder,"Source","ExecutablePath","")) :
+                    ytmDesktopMode ? "YTMDesktop" : ytmRsMode ? "ytm-rs" : "Spotify";
+                bool notices=Option(folder,"UI","MediaNotices","0")=="1";
+                metadata=new Thread(()=>TrackWatcher(name,workerStop,filter,card.Enabled||card.Hud,label,notices));
+                metadata.IsBackground=true;
+                metadata.Start();
+                bool autoPlayOnTune=(ytmDesktopMode && Option(folder,"YTMDesktop","AutoPlayOnTune","0")=="1") ||
+                    (ytmRsMode && Option(folder,"YTMRs","AutoPlayOnTune","0")=="1");
+                pause=new Thread(()=>WatchGamePause(view,workerStop,workerTransport,filter,autoPlayOnTune));
+                pause.IsBackground=true;
+                pause.Start();
+            } while(!shutdown.WaitOne(300));
+        } catch(Exception e) {
+            Note("Source supervisor stopped: "+e.GetBaseException().Message);
+        } finally { stopWorkers(); }
     }
 
     [STAThread]
@@ -721,38 +834,24 @@ internal static class RadioDesktop {
                             }
                             Note("Connected to LARP native radio station.");
                             var card=ReadCardSettings(folder);
-                            if(FolderMode(folder)) {
-                                WaitForGame(game,lifetime,view,true,card);
-                                return 0;
-                            }
-                            var stop=new ManualResetEvent(false);
-                            var transportReady=OpenTransportEvent(pid);
-                            var filter=SessionFilter(folder);
-                            string selectedSource = Option(folder,"Source","Mode","app");
-                            bool ytmDesktopMode = String.Equals(selectedSource,"ytmdesktop",StringComparison.OrdinalIgnoreCase);
-                            bool ytmRsMode = String.Equals(selectedSource,"ytmrs",StringComparison.OrdinalIgnoreCase) ||
-                                String.Equals(selectedSource,"ytm-rs",StringComparison.OrdinalIgnoreCase);
-                            var metadata=new Thread(()=>TrackWatcher(name,stop,filter,card.Enabled,
-                                String.Equals(selectedSource,"external",StringComparison.OrdinalIgnoreCase) ?
-                                Path.GetFileNameWithoutExtension(Option(folder,"Source","ExecutablePath","")) :
-                                ytmDesktopMode ? "YTMDesktop" : ytmRsMode ? "ytm-rs" : "Spotify",
-                                Option(folder,"UI","MediaNotices","0")=="1"));
-                            metadata.IsBackground=true;
-                            metadata.Start();
-                            bool autoPlayOnTune = (ytmDesktopMode && Option(folder,"YTMDesktop","AutoPlayOnTune","0")=="1") ||
-                                (ytmRsMode && Option(folder,"YTMRs","AutoPlayOnTune","0")=="1");
-                            var pause=new Thread(()=>WatchGamePause(view,stop,transportReady,filter,autoPlayOnTune));
-                            pause.IsBackground=true;
-                            pause.Start();
+                            gamePid=pid;
+                            var shutdown=new ManualResetEvent(false);
+                            var updates=new Thread(()=>UpdateCheck.Run(folder,Control,Note,shutdown));
+                            updates.IsBackground=true;
+                            updates.Start();
+                            bool folderNow=FolderMode(folder);
+                            var supervisor=new Thread(()=>Supervise(folder,name,pid,view,card,game,lifetime,shutdown,
+                                local=>Volatile.Write(ref folderNow,local)));
+                            supervisor.IsBackground=true;
+                            supervisor.Start();
                             try {
-                                WaitForGame(game,lifetime,view,false,card);
+                                WaitForGame(game,lifetime,view,()=>Volatile.Read(ref folderNow),card);
                                 Note("Game session ended. Stopping media workers.");
                             } finally {
-                                stop.Set();
-                                bool pauseStopped=pause.Join(1100);
-                                if(pauseStopped&&transportReady!=null)transportReady.Dispose();
-                                if(metadata.Join(1000)&&pauseStopped)stop.Dispose();
+                                shutdown.Set();
+                                supervisor.Join(2500);
                             }
+                            if(game.HasExited) LogoPatch.ApplyIfChanged(folder,Note);
                         }
                     } catch(Exception e) {
                         Note("Spotify helper stopped: "+e.GetBaseException().GetType().Name);

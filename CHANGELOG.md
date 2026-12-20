@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.1.0-ytmrs.1
+
+Features modelled on [GTA6 Custom Radio](https://github.com/kunaiss/GTA-6-Custom-Radio-Station), written for this mod. None of this has been tested in game yet.
+
+- **No inaudible output needed.** With no `SilentEndpointId` saved, the player stays on your normal output and is lowered to 0.1 % in the Windows Volume Mixer while the mod records it in 32-bit float and raises it back, so quality is kept. Its level is restored when you switch source or the game closes, and after a crash on the next start. `[Source] Silence` and `MixerLevel` change this; a saved `SilentEndpointId` keeps the old behaviour.
+- **Launch the player.** `[Source] LaunchPlayer=1` starts Spotify, YTMDesktop or ytm-rs (`PlayerPath` in its section) when it is selected and not running.
+- **Switch source in game.** **X / Square / Page Down** on the open wheel cycles through the sources in `[Source] Cycle` that are running or can be launched. The station name and helpers follow without restarting.
+- **Controllers and presets.** XInput pads plus DualSense, DualSense Edge and DualShock 4 read directly. `[Controls] Preset` = Standard (RB/LB skip, L3 play/pause, Y/B volume, LT/RT seek, R3 shuffle, X source), Classic (the old B/X layout, chosen automatically for old settings files) or Custom. `AnytimeChords=1` adds View + button with the wheel closed. Keys work on the wheel or with Ctrl+Alt anytime.
+- **Seek, repeat and shuffle.** LT/RT seek by `SeekSeconds`. Holding play/pause for 2 s repeats the current track (`RepeatCount` times, 0 = until turned off). Shuffle toggles for the session. Desktop players use their Windows media controls for these.
+- **Loudness.** Local files use ReplayGain tags (`[Source] ReplayGain` = track, album or off). Files without tags are measured once in the background (EBU R128) and cached in `loudness.txt`.
+- **Local formats.** MP4 and OGG Vorbis (via stb_vorbis) join MP3, FLAC, WAV, M4A, AAC and WMA.
+- **Vehicles.** `[Vehicle] AutoTune` tunes a car to the station when you get in. `OutsidePlayback=DoubleTap` turns the radio off when you leave; double-tap exit (F / Y) to keep it playing outside. `NpcRadio` / `NpcChance` let nearby traffic play the station through the same spatial mixer.
+- **Pause rules.** `[Behavior] PauseOnFocusLoss=1` treats alt-tabbing like the pause menu.
+- **Your own branding.** `[Station] Name` names the station. A square `logo.png` next to `SpotifyRadio.ini` replaces the artwork; it is written to the game after the game closes and shows from the next launch.
+- **HUD.** A small strip shows volume, repeat, shuffle and the controls after each action (`[Card] Hud`). Most settings in `SpotifyRadio.ini` apply while playing.
+- **Update check.** Once a day the metadata helper asks GitHub for the newest release of this fork and shows a notice in game when one is newer. It sends only a generic client name. `[Updates] Check=0` turns it off.
+- Follow WKTT when its position moves during play, so the music no longer stops when the unlocked station count changes mid-session.
+- Not included: injecting audio into the game's own audio engine. The reference does this through unlicensed engine hooks; this release keeps the shared spatial mixer, which also plays traffic radio.
+
 ## 2.0.1-ytmrs.2
 
 - Fix the station staying named WKTT with no sound once the game has more than 22 radio stations unlocked. The mod now accepts 22 or more and looks up the position of WKTT instead of assuming index 20.

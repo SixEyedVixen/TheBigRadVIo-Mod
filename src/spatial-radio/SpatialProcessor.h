@@ -9,6 +9,13 @@ public:
         lowPass(1.0f - std::exp(-6.2831853f * settings.cutoff / 44100.0f)) {}
 
     void setRadioVolume(float volume) { settings.radioVolume = std::clamp(volume, 0.0f, 2.0f); }
+    // A known gain for the current track (ReplayGain or a measured loudness) replaces automatic levelling.
+    void setTrackGain(bool known, float linear = 1.0f) { trackKnown = known; trackGain = std::clamp(linear, 0.05f, 8.0f); }
+    // Spatial settings edited while playing; keeps the filter and fade state.
+    void setSettings(const SpatialSettings& config) {
+        settings = config;
+        lowPass = 1.0f - std::exp(-6.2831853f * settings.cutoff / 44100.0f);
+    }
 
     bool render(const short* input, short* output, unsigned frames, StereoGain gain, LONG mode) {
         if (!frames) return false;
@@ -35,7 +42,7 @@ public:
             if (power <= 0) power = blockPower;
             power += (1.0f - std::exp(-seconds / 4.0f)) * (blockPower - power);
         }
-        const float norm = settings.targetRms > 0 && power > 0
+        const float norm = trackKnown ? trackGain : settings.targetRms > 0 && power > 0
             ? std::clamp(settings.targetRms / std::sqrt(power), 0.55f, 1.45f) : 1.0f;
         const float blend = 1.0f - std::exp(-seconds * 1000.0f / settings.fadeMs);
         const StereoGain next{previous.left + (gain.left - previous.left) * blend,
@@ -68,7 +75,8 @@ private:
     static short pcm(float value) { return static_cast<short>(std::clamp(value, -0.98f, 0.98f) * 32767); }
     static bool quiet(StereoGain gain) { return gain.left < 0.0001f && gain.right < 0.0001f; }
     SpatialSettings settings;
-    float lowPass, filtered = 0, power = 0, cabin = 0;
+    float lowPass, filtered = 0, power = 0, cabin = 0, trackGain = 1.0f;
+    bool trackKnown = false;
     StereoGain previous{};
 };
 }

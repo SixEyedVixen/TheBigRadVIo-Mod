@@ -17,7 +17,7 @@ internal sealed class CardState {
 }
 
 internal sealed class CardSettings {
-    internal bool Enabled, AutoShow;
+    internal bool Enabled, AutoShow, Hud = true;
     internal int X, Y, Scale, Opacity, Seconds;
 }
 
@@ -35,7 +35,12 @@ internal sealed class MediaCard : Form {
     readonly WaitHandle stop;
     readonly MemoryMappedViewAccessor radio;
     readonly Func<CardState> getState;
-    readonly bool local;
+    readonly Func<bool> isLocal;
+    readonly Func<ControlLink> control;
+    bool local;
+    int hudSerial=-1;
+    ulong hudUntil;
+    string hudLine;
     readonly System.Windows.Forms.Timer timer;
     readonly Font titleFont=new Font("Segoe UI",12,FontStyle.Bold,GraphicsUnit.Pixel);
     readonly Font bodyFont=new Font("Segoe UI",10,GraphicsUnit.Pixel);
@@ -52,8 +57,9 @@ internal sealed class MediaCard : Form {
     MemoryMappedViewAccessor localView;
 
     internal MediaCard(CardSettings settings, Process game, WaitHandle stop, MemoryMappedViewAccessor radio,
-                       bool local, Func<CardState> getState) {
-        this.settings=settings; this.game=game; this.stop=stop; this.radio=radio; this.local=local; this.getState=getState;
+                       Func<bool> isLocal, Func<CardState> getState, Func<ControlLink> control) {
+        this.settings=settings; this.game=game; this.stop=stop; this.radio=radio; this.isLocal=isLocal; this.getState=getState;
+        this.control=control;
         FormBorderStyle=FormBorderStyle.None;
         ShowInTaskbar=false;
         TopMost=true;
@@ -142,10 +148,21 @@ internal sealed class MediaCard : Form {
             if(Visible)Hide();
             return;
         }
+        local=isLocal();
         var next=local?LocalState():getState();
-        if(next!=null && (!selected || settings.AutoShow &&
+        if(settings.Enabled && next!=null && (!selected || settings.AutoShow &&
             (state==null||next.Title!=state.Title||next.Artist!=state.Artist)))
             visibleUntil=now+(ulong)settings.Seconds*1000;
+        var link=settings.Hud?control():null;
+        if(link!=null) {
+            int serial=link.Read(ControlLink.HudSerial);
+            if(hudSerial>=0 && serial!=hudSerial) {
+                hudUntil=now+2500;
+                visibleUntil=Math.Max(visibleUntil,hudUntil);
+            }
+            hudSerial=serial;
+            hudLine=HudLine(link);
+        }
         selected=next!=null&&!String.IsNullOrWhiteSpace(next.Title);
         state=next;
         if(state==null||String.IsNullOrWhiteSpace(state.Title)||now>=visibleUntil) { if(Visible)Hide(); return; }
@@ -201,7 +218,22 @@ internal sealed class MediaCard : Form {
             e.Graphics.DrawString(caption,smallFont,dim,new RectangleF(90,57,190,16),clipped);
             e.Graphics.FillRectangle(panel,90,77,186,3);
             if(state.Duration>0)e.Graphics.FillRectangle(accent,90,77,186f*position/state.Duration,3);
+            if(GetTickCount64()<hudUntil) {
+                if(!String.IsNullOrEmpty(hudLine))e.Graphics.DrawString(hudLine,smallFont,accent,new RectangleF(90,82,190,14),clipped);
+                e.Graphics.DrawString("RB/LB skip  Y/B vol  LT/RT seek  X source",smallFont,dim,new RectangleF(12,84,76,14),clipped);
+            }
         }
+    }
+
+    // Volume, repeat and shuffle, then the wheel controls of the default preset.
+    string HudLine(ControlLink link) {
+        var text=new StringBuilder();
+        int volume=link.Read(ControlLink.VolumePercent);
+        if(volume>0)text.Append("Vol ").Append(volume).Append('%');
+        int repeat=link.Read(ControlLink.Repeat);
+        if(repeat!=0)text.Append(text.Length>0?"   ":"").Append(repeat<0?"Repeat":"Repeat x"+repeat);
+        if(link.Read(ControlLink.Shuffle)!=0)text.Append(text.Length>0?"   ":"").Append("Shuffle");
+        return text.ToString();
     }
 
     static string FormatTime(long milliseconds) {

@@ -10,6 +10,7 @@ Spotify Radio is a Windows mod that brings your music to the game's radio wheel.
 
 ## What’s new
 
+- **2.1.0 (untested in game).** Volume Mixer muting replaces the inaudible-output setup when no `SilentEndpointId` is saved; optional player auto-launch; source switching on the wheel; controller presets with DualSense and DualShock 4; seek, repeat and shuffle; ReplayGain and cached loudness; MP4 and OGG; auto-tune, double-tap exit and traffic radio; custom station name and `logo.png`; a small HUD; a daily update check. See the [changelog](CHANGELOG.md) for settings.
 - **Native track information.** The current title and artist refresh in the original radio wheel while it stays open, including manual track changes and automatic track advances. The optional media card and notifications can be configured independently.
 - **Vehicle radio and personal devices.** Listen in a vehicle, through the character’s in-game headphones or AirPods, or through a supported portable radio or speaker. Headphones use stereo. A portable speaker plays from the position where you tuned it and offers power and three volume levels through the game interface.
 - **Shared spatial audio.** ViceHook and VISE use the same gain, normalization and spatial mixing path. The default exterior range is 35 m. Vehicle, headphone and portable playback share one output voice with smooth transitions.
@@ -28,7 +29,7 @@ Use Windows x64, the supported game's resources, and a runner with ViceHook or V
 | **Spotify desktop** (default) | Play on **This computer**. Assign only Spotify to a separate playback output that is physically inaudible. Keep the game on its normal output. Use **Set up audio** and **Confirm and test** with the runner closed. |
 | **YTMDesktop** | Install and open the supported desktop app. Assign its playback manually to an alternate, inaudible output and leave the app unmuted. Its desktop integration and controls depend on the available media session. Browser tabs are unsupported. |
 | **ytm-rs** | Install and open `ytm-rs` separately (for example in `C:\Games\YTM RS`) and keep its media controls enabled. Assign its playback manually to an alternate, inaudible output and leave the app unmuted. Metadata and transport come from its Windows media session with a window-title fallback. Browser tabs are unsupported. |
-| **Local music** | Select a folder and optionally enable shuffle and subfolders. MP3, FLAC, WAV, M4A, AAC and WMA are supported when Windows Media Foundation can decode the file. No Internet, Spotify or alternate audio output is required. |
+| **Local music** | Select a folder and optionally enable shuffle and subfolders. MP3, FLAC, WAV, M4A, MP4, AAC, WMA and OGG Vorbis are supported when Windows Media Foundation can decode the file. No Internet, Spotify or alternate audio output is required. |
 
 ## Install, update or remove
 
@@ -41,7 +42,7 @@ See the [bilingual installation guide](INSTALL.txt) for routing, updates and res
 
 ## Experimental controls and troubleshooting
 
-With the game focused and the custom station selected and highlighted in the open radio selector, use **J** or **Square / Xbox X** for the previous track and **L** or **Circle / Xbox B** for the next track. Play/pause defaults to **Ctrl+Alt+K**. Bindings can be changed or disabled in `[Controls]` in `SpotifyRadio.ini`. The controls can respond late or miss an input, and desktop transport depends on the selected app’s media session.
+With the game focused and the custom station selected and highlighted in the open radio selector, the **Standard** preset uses **RB / LB** (R1 / L1) to skip, **L3** to play or pause (hold 2 s to repeat the track), **Y / B** (Triangle / Circle) for volume, **RT / LT** to seek, **R3** to shuffle and **X** (Square) to switch source. The keyboard uses **L / J** skip, **K** play/pause, **U / M** volume, **] / [** seek, **Home** shuffle and **Page Down** source, on the wheel or with **Ctrl+Alt** anytime. `Preset=Classic` restores the old B / X layout; `AnytimeChords=1` adds View + button with the wheel closed. Bindings can be changed or disabled in `[Controls]` in `SpotifyRadio.ini`. The controls can respond late or miss an input, and desktop transport depends on the selected app’s media session.
 
 Audio may briefly cut out or fail to start on some combinations of game build, loader, source and device. If Spotify, YTMDesktop or ytm-rs is silent, check its alternate output with the runner closed. When reporting a reproducible issue, give the game build, loader and version, source, and steps. The installer’s **Diagnostics** export is preferable to publishing full personal logs. [Report an issue](https://github.com/SixEyedVixen/VODKA-SpotifyRadio/issues).
 

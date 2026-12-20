@@ -63,7 +63,14 @@ inline LONG appStatus(uintptr_t base, uintptr_t table, uint16_t count, uint32_t 
     return state >= 2 ? 2 : 1;
 }
 
-inline void run(uintptr_t base, DesktopBridge* bridge, HANDLE stop, SpatialBridge* spatial) {
+inline bool gameInFront() {
+    DWORD owner = 0;
+    const HWND front = GetForegroundWindow();
+    return front && GetWindowThreadProcessId(front, &owner) && owner == GetCurrentProcessId();
+}
+
+// pauseOnFocusLoss: [Behavior] PauseOnFocusLoss=1 treats another window in front like the pause menu.
+inline void run(uintptr_t base, DesktopBridge* bridge, HANDLE stop, SpatialBridge* spatial, bool pauseOnFocusLoss) {
     LONG previous = 0, published = 0;
     do {
         uintptr_t manager = 0, table = 0, recheck = 0;
@@ -78,6 +85,7 @@ inline void run(uintptr_t base, DesktopBridge* bridge, HANDLE stop, SpatialBridg
                 read(manager + 0x28, recheckCount) && recheckCount == count) {
                 if (map == 2 || pause == 2) status = 2;
                 else if (map == 1 && pause == 1) status = 1;
+                if (status == 1 && pauseOnFocusLoss && !gameInFront()) status = 2;
             }
         }
         // Two consistent samples avoid acting on the gap between pause and map.

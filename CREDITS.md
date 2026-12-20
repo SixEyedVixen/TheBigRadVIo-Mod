@@ -13,6 +13,7 @@
 
 - **gcardoso93** contributed native title and artist support and fixes to GTA6 Custom Radio. **kunaiss** authored the PC/VISE port used for comparison. **mastersword64** created GTA6-FM, the original radio-wheel and music-player design credited by that project. These projects served as technical references. [GTA6 Custom Radio v1.6.0](https://github.com/kunaiss/GTA-6-Custom-Radio-Station/tree/v1.6.0) · [GTA6-FM](https://github.com/mastersword64/GTA6-FM).
 - **letilav0** maintains VISE. Thanks also to the ViceHook and LarpCity teams and to **skuza-oss** for VODKA. [VISE](https://github.com/letilav0/VISE) · [LarpCity](https://github.com/larpcity/larp) · [VODKA](https://github.com/skuza-oss/vodka).
+- **kunaiss** — [GTA6 Custom Radio](https://github.com/kunaiss/GTA-6-Custom-Radio-Station) was the feature reference for v2.1.0 (mixer muting, source switching, controller presets, ReplayGain, vehicle behaviour, HUD). Its code has no licence and was not copied; the implementations here are new.
 - **SixNG** and **Xbox-Radio-Modding** provided texture-format references. **EarTrumpet** provided research on Windows per-application audio routing. Microsoft supplies the Windows APIs used by the mod, including WASAPI, XAudio2, Media Foundation and GSMTC.
 - **grapedjuice** develops [ytm-rs](https://github.com/grapedjuice/ytm-rs) (GPL-3.0-only), an external desktop application obtained separately. Spotify Radio's optional ytm-rs source only reads its Windows media session and window title; ytm-rs itself is not bundled or modified.
 
@@ -22,6 +23,7 @@
 | --- | --- |
 | Spotify Radio | [GPL-3.0-or-later](LICENSE). This repository contains the corresponding source and build scripts. Distribute the installer with access to the exact source revision used to build it. |
 | VISE SDK interface | MIT, copyright © 2026 letilav0. [Included notice](src/vise-sdk/LICENSE) · [Upstream revision](https://github.com/letilav0/VISE/tree/5c929eb13f1a5c3e1f6fb5b7ed00930ab701686e). |
+| stb_vorbis 1.25 | Public domain or MIT, by Sean Barrett. Used for OGG Vorbis. [Included source](src/third-party/stb_vorbis.c) · [Upstream](https://github.com/nothings/stb). |
 | Node.js 26.15.0 private runtime | Copyright Node.js contributors. Its MIT terms and third-party notices ship in full. [Included license](installer/third-party/NODE-LICENSE.txt) · [Node.js source at v26.15.0](https://github.com/nodejs/node/tree/v26.15.0) · [Pinned runtime identity](installer/third-party/Node-runtime.txt). |
 
 The installer’s **Licenses** link displays the distributed notices. ViceHook, the VISE loader, VODKA, Spotify, YTMDesktop and ytm-rs are obtained separately.

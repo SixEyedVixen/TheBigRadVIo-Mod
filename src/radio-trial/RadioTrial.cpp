@@ -37,6 +37,9 @@ RADIO_IMPORT void showNotification(const char*);
 #include "../spatial-radio/SpatialSettings.h"
 #include "PortableUi.h"
 #include "PersonalRadioInput.h"
+#include "../spatial-radio/ControlBridge.h"
+#include "RadioControls.h"
+#include "WorldRadio.h"
 namespace {
 std::atomic<bool> radioStopping{false};
 HANDLE stopEvent = nullptr;
@@ -343,6 +346,31 @@ bool spotifyReceiverOn(uintptr_t base, const vehicle_position::Entity& handle, b
     return sample.receiverAllowed;
 }
 
+// The plugin owns the control block; both helpers open it after they start.
+radio_control::ControlBridge* createControl() {
+    const auto name = radio_control::mappingName(GetCurrentProcessId());
+    const HANDLE mapping = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0,
+                                              sizeof(radio_control::ControlBridge), name.c_str());
+    if (!mapping) return nullptr;
+    if (GetLastError() == ERROR_ALREADY_EXISTS) { CloseHandle(mapping); return nullptr; }
+    auto* control = static_cast<radio_control::ControlBridge*>(MapViewOfFile(mapping, FILE_MAP_WRITE, 0, 0,
+                                                                             sizeof(radio_control::ControlBridge)));
+    if (!control) { CloseHandle(mapping); return nullptr; }
+    control->version = 1;
+    control->source = -1;
+    MemoryBarrier();
+    control->magic = radio_control::kMagic;
+    return control; // kept for the game session, like the other bridges
+}
+
+inline bool paused0(SpatialBridge* spatial) { return spatial && spatialPaused(*spatial); }
+
+bool gameFocused(DWORD pid) {
+    DWORD owner = 0;
+    const HWND front = GetForegroundWindow();
+    return front && GetWindowThreadProcessId(front, &owner) && owner == pid;
+}
+
 SpatialBridge* startSpatial() {
     const auto pid = std::to_wstring(GetCurrentProcessId());
     const auto name = L"Local\\LarpSpotifySpatial-" + pid;
@@ -376,6 +404,8 @@ SpatialBridge* startSpatial() {
 
 void trial() {
     const auto base = reinterpret_cast<uintptr_t>(getGameBase());
+    auto* control = createControl();
+    if (!control) logLine("[RadioTrial] Control block unavailable; volume, seek, repeat, shuffle and source switching are off.");
     auto* spatial = startSpatial();
     if (!spatial) {
         logLine("[RadioSpatial] Could not launch spatial audio helper.");
@@ -456,7 +486,12 @@ void trial() {
                   spotifyKey, spotifyIndex, call(countNative));
     logLine(message);
     const auto settingsFile = moduleDirectory(radioModule) + L"SpotifyRadio.ini";
-    const auto sourceMode = AudioSource::load(settingsFile.c_str()).mode;
+    auto sourceMode = AudioSource::load(settingsFile.c_str()).mode;
+    {
+        wchar_t customName[64]{};
+        GetPrivateProfileStringW(L"Station", L"Name", L"", customName, ARRAYSIZE(customName), settingsFile.c_str());
+        metadata_preview::setCustomName(customName);
+    }
     metadata_preview::setStationSource(sourceMode);
     wchar_t metadataBackend[48]{};
     GetPrivateProfileStringW(L"Compatibility", L"MetadataBackend", L"LayoutRefresh",
@@ -498,14 +533,70 @@ void trial() {
     const bool canReadLocalRadioPower = personalEnabled && localRadioPowerSupported(base);
     const bool canReadRadioSelector = controlsEnabled && pause_signal::selectorSupported(base);
     if (controlsEnabled && !canReadRadioSelector) logLine("[RadioTrial] Native radio selector unavailable; direct track controls disabled.");
-    folder_radio::ControlInput trackControls(settingsFile);
+    radio_controls::Controls controls(settingsFile);
+    radio_pad::Pad pad;
     const DWORD pid = GetCurrentProcessId();
     const auto pidText = std::to_wstring(pid);
-    const bool folderSource = sourceMode == AudioSource::Mode::Folder;
+    bool folderSource = sourceMode == AudioSource::Mode::Folder;
     const auto folderMapping = L"Local\\LarpRadioFolder-" + pidText;
     const auto transportName = L"Local\\SpotifyRadio-Transport-" + pidText;
-    const HANDLE trackReady = canReadRadioSelector && !folderSource
-        ? CreateEventW(nullptr, FALSE, FALSE, transportName.c_str()) : nullptr;
+    const HANDLE trackReady = controlsEnabled ? CreateEventW(nullptr, FALSE, FALSE, transportName.c_str()) : nullptr;
+    const LONG seekSeconds = static_cast<LONG>(std::clamp<UINT>(
+        GetPrivateProfileIntW(L"Controls", L"SeekSeconds", 10, settingsFile.c_str()), 1, 120));
+    // [Vehicle]: tune on entry, outside playback after leaving, traffic on the station.
+    const bool autoTune = GetPrivateProfileIntW(L"Vehicle", L"AutoTune", 1, settingsFile.c_str()) == 1 &&
+        world_radio::tuneSupported();
+    wchar_t outsideText[16]{};
+    GetPrivateProfileStringW(L"Vehicle", L"OutsidePlayback", L"DoubleTap", outsideText, ARRAYSIZE(outsideText),
+                             settingsFile.c_str());
+    enum class Outside { DoubleTap, Always, Never };
+    const Outside outside = !_wcsicmp(outsideText, L"Always") ? Outside::Always
+                          : !_wcsicmp(outsideText, L"Never") ? Outside::Never : Outside::DoubleTap;
+    world_radio::Traffic traffic;
+    traffic.configure(GetPrivateProfileIntW(L"Vehicle", L"NpcChance", 10, settingsFile.c_str()),
+                      GetPrivateProfileIntW(L"Vehicle", L"NpcRadio", 1, settingsFile.c_str()) == 1);
+    logLine(traffic.enabled() ? "[RadioWorld] Traffic radio enabled." : "[RadioWorld] Traffic radio off or unavailable.");
+    ULONGLONG enteredAt = 0, exitTapAt = 0, leftSeatAt = 0;
+    vehicle_position::Entity lastVehicle{}; // the car the player sat in last; traffic never plays it
+    bool autoTuned = false, keepOutside = false, outsideMuted = false;
+    LONG seenUpdate = 0;
+    const auto sendFolder = [&](LONG command) {
+        const HANDLE mapping = OpenFileMappingW(FILE_MAP_WRITE, FALSE, folderMapping.c_str());
+        if (!mapping) return;
+        if (auto* folder = static_cast<folder_radio::Bridge*>(MapViewOfFile(mapping, FILE_MAP_WRITE, 0, 0,
+                                                                            sizeof(folder_radio::Bridge)))) {
+            if (folder->magic == folder_radio::kMagic) {
+                if (command & (folder_radio::kPlay | folder_radio::kPause))
+                    command = (command & ~(folder_radio::kPlay | folder_radio::kPause)) |
+                        (InterlockedCompareExchange(&folder->status, 0, 0) == 3 ? folder_radio::kPause : folder_radio::kPlay);
+                InterlockedOr(&folder->cmd, command);
+            }
+            UnmapViewOfFile(folder);
+        }
+        CloseHandle(mapping);
+    };
+    const auto switchSource = [&] {
+        if (!control) return;
+        wchar_t mode[32]{};
+        GetPrivateProfileStringW(L"Source", L"Mode", L"app", mode, ARRAYSIZE(mode), settingsFile.c_str());
+        const LONG current = radio_control::sourceFromMode(mode);
+        const LONG next = radio_control::nextSource(current, radio_control::cycleMask(settingsFile.c_str()),
+                                                    InterlockedCompareExchange(&control->sources, 0, 0));
+        if (next < 0 || next == current) {
+            showNotification("Spotify Radio: no other source is running. Start one, or set LaunchPlayer=1.");
+            return;
+        }
+        if (!WritePrivateProfileStringW(L"Source", L"Mode", radio_control::modeName(next), settingsFile.c_str())) return;
+        sourceMode = AudioSource::load(settingsFile.c_str()).mode;
+        folderSource = sourceMode == AudioSource::Mode::Folder;
+        metadata_preview::setStationSource(sourceMode);
+        char line[96]{};
+        std::snprintf(line, sizeof line, "Spotify Radio: %s", radio_control::displayName(next));
+        showNotification(line);
+        std::snprintf(line, sizeof line, "[RadioTrial] Source switched to %s.", radio_control::displayName(next));
+        logLine(line);
+        radio_control::announce(*control, radio_control::SourceSwitch);
+    };
     constexpr uint64_t onFootNative = 0x4C80A64DFE011982ull;
     const bool hasOnFoot = personalEnabled && nativeExists(onFootNative);
     if (personalEnabled) logLine(hasOnFoot
@@ -520,7 +611,8 @@ void trial() {
     uint32_t deviceSerial = 0;
     if ((bridge || spatial) && pause_signal::supported(base)) {
         try {
-            std::thread(pause_signal::run, base, bridge, stopEvent, spatial).detach();
+            const bool focusPause = GetPrivateProfileIntW(L"Behavior", L"PauseOnFocusLoss", 0, settingsFile.c_str()) == 1;
+            std::thread(pause_signal::run, base, bridge, stopEvent, spatial, focusPause).detach();
         } catch (...) {
             logLine("[RadioTrial] Could not start pause synchronization.");
         }
@@ -594,6 +686,37 @@ void trial() {
             }, readCamera);
         if (nativeBackendActive && metadataStaticAbiValid)
             metadata_native::setTargetEntity(nativeTarget.a, nativeTarget.b);
+        if (seated && !wasSeated) {
+            enteredAt = now;
+            autoTuned = false;
+            keepOutside = false;
+            outsideMuted = false;
+            exitTapAt = 0;
+        }
+        if (!seated && wasSeated) leftSeatAt = now;
+        if (!seated && wasSeated)
+            outsideMuted = outside == Outside::Never || (outside == Outside::DoubleTap && !keepOutside);
+        if (seated && autoTune && !autoTuned && now - enteredAt >= 800) {
+            // Once per entry, so a station picked afterwards stays.
+            autoTuned = true;
+            const auto ped = vehicle_position::call<vehicle_position::Entity>(vehicle_position::player);
+            const auto car = ped ? vehicle_position::call<vehicle_position::Entity>(vehicle_position::usingVehicle, ped.a, ped.b, 0ull)
+                                 : vehicle_position::Entity{};
+            if (car && !selected && (vehicle_position::call<uint32_t>(vehicle_position::hasRadio) & 0xff))
+                logLine(world_radio::tune(car, spotifyKey) ? "[RadioWorld] Tuned the vehicle on entry."
+                                                           : "[RadioWorld] The game refused tuning on entry.");
+        }
+        if (!seated && outsideMuted) gain = {};
+        if (traffic.enabled() && !paused0(spatial)) {
+            const auto ped = vehicle_position::call<vehicle_position::Entity>(vehicle_position::player);
+            if (seated && ped) {
+                const auto car = vehicle_position::call<vehicle_position::Entity>(vehicle_position::usingVehicle, ped.a, ped.b, 0ull);
+                if (car) lastVehicle = car;
+            }
+            const auto own = lastVehicle;
+            const auto heard = traffic.update(ped, own, spotifyKey, radioRange, now, readCamera);
+            if (!(seated && selected)) gain = {(std::max)(gain.left, heard.left), (std::max)(gain.right, heard.right)};
+        }
 
         const bool paused = spatialPaused(*spatial);
         const bool vehicleAudio = gain.left > 0 || gain.right > 0;
@@ -736,31 +859,68 @@ void trial() {
             logLine("[RadioTrial] Left spotify_radio.");
         }
         wasSelected = selected;
+        if (control && notifications.station) {
+            const LONG update = InterlockedCompareExchange(&control->updateSerial, 0, 0);
+            if (update && update != seenUpdate && gameplay) {
+                seenUpdate = update;
+                char tag[48]{};
+                std::memcpy(tag, const_cast<const char*>(control->updateTag), sizeof control->updateTag);
+                tag[sizeof control->updateTag] = 0;
+                char line[128]{};
+                std::snprintf(line, sizeof line, "Spotify Radio %s is available on GitHub.", tag);
+                showNotification(line);
+            }
+        }
         // Sample direct input on the game thread. The remaining work keeps its 50 ms cadence.
         const auto nextUpdate = GetTickCount64() + 50;
         do {
             const bool open = ownSelectorOpen();
-            const auto pressed = trackControls.pollTrack(pid, open);
-            if (pressed && call(indexNative) == spotifyIndex && selectedName(spotifyIndex) == spotifyKey && ownSelectorOpen()) {
+            const auto sampleAt = GetTickCount64();
+            radio_controls::Context context;
+            context.focused = gameFocused(pid);
+            context.wheel = open;
+            context.listening = listening && gameplay && !spatialPaused(*spatial);
+            // The second tap of a double-tapped exit can land just after the game has taken the player out of the seat.
+            context.seated = gameplay && (seated || (leftSeatAt && sampleAt - leftSeatAt <= 600));
+            const auto pressed = controlsEnabled ? controls.poll(context, pad.read(sampleAt).buttons, sampleAt) : 0u;
+            if (pressed & radio_controls::ExitTap) {
+                if (exitTapAt && sampleAt - exitTapAt <= 550) {
+                    keepOutside = true;
+                    outsideMuted = false;
+                    logLine("[RadioWorld] Double-tapped exit: the radio keeps playing outside.");
+                }
+                exitTapAt = sampleAt;
+            }
+            // Wheel actions are confirmed again right before they are sent.
+            const bool stillOurs = !open || (call(indexNative) == spotifyIndex && selectedName(spotifyIndex) == spotifyKey &&
+                                             ownSelectorOpen());
+            const uint32_t actions = stillOurs ? (pressed & ~radio_controls::ExitTap) : 0u;
+            if (actions & (radio_controls::Next | radio_controls::Previous | radio_controls::PlayPause)) {
                 if (folderSource) {
-                    const HANDLE mapping = OpenFileMappingW(FILE_MAP_WRITE, FALSE, folderMapping.c_str());
-                    if (mapping) {
-                        auto* folder = static_cast<folder_radio::Bridge*>(MapViewOfFile(mapping, FILE_MAP_WRITE, 0, 0,
-                            sizeof(folder_radio::Bridge)));
-                        if (folder) {
-                            if (folder->magic == folder_radio::kMagic) {
-                                const LONG command = ((pressed & 2) ? folder_radio::kNext : 0) |
-                                    ((pressed & 4) ? folder_radio::kPrev : 0);
-                                InterlockedOr(&folder->cmd, command);
-                            }
-                            UnmapViewOfFile(folder);
-                        }
-                        CloseHandle(mapping);
-                    }
-                } else {
-                    folder_radio::publishDesktopCommand(bridge->commands, pressed);
+                    sendFolder(((actions & radio_controls::Next) ? folder_radio::kNext : 0) |
+                               ((actions & radio_controls::Previous) ? folder_radio::kPrev : 0) |
+                               ((actions & radio_controls::PlayPause) ? folder_radio::kPlay : 0));
+                } else if (bridge) {
+                    folder_radio::publishDesktopCommand(bridge->commands,
+                        ((actions & radio_controls::PlayPause) ? 1u : 0u) | ((actions & radio_controls::Next) ? 2u : 0u) |
+                        ((actions & radio_controls::Previous) ? 4u : 0u));
                     if (trackReady) SetEvent(trackReady);
                 }
+                if (control) radio_control::announce(*control, (actions & radio_controls::Next) ? radio_control::Next :
+                    (actions & radio_controls::Previous) ? radio_control::Previous : radio_control::PlayPause);
+            }
+            if (control) {
+                if (actions & radio_controls::VolumeUp) InterlockedIncrement(&control->volumeSteps);
+                if (actions & radio_controls::VolumeDown) InterlockedDecrement(&control->volumeSteps);
+                if (actions & radio_controls::SeekForward) InterlockedAdd(&control->seekSeconds, seekSeconds);
+                if (actions & radio_controls::SeekBack) InterlockedAdd(&control->seekSeconds, -seekSeconds);
+                if (actions & radio_controls::Repeat) InterlockedOr(&control->commands, radio_control::kRepeatToggle);
+                if (actions & radio_controls::Shuffle) InterlockedOr(&control->commands, radio_control::kShuffleToggle);
+                if (actions & (radio_controls::SeekForward | radio_controls::SeekBack | radio_controls::Repeat |
+                               radio_controls::Shuffle)) {
+                    if (trackReady) SetEvent(trackReady); // the desktop helper handles these for desktop players
+                }
+                if (actions & radio_controls::Source) switchSource();
             }
             const auto sampledAt = GetTickCount64();
             if (sampledAt >= nextUpdate) break;

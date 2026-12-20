@@ -16,11 +16,20 @@ constexpr char spotifyLabel[] = "Spotify Radio";
 constexpr char ytmLabel[] = "YT Music Radio";
 constexpr char localLabel[] = "Local Music Radio";
 std::atomic<const char*> brandedLabel{spotifyLabel};
+// [Station] Name: one label for every source. Written once, before the label hooks run.
+char customLabel[64]{};
+
+void setCustomName(const wchar_t* name) {
+    char utf8[64]{};
+    if (name && *name && WideCharToMultiByte(CP_UTF8, 0, name, -1, utf8, sizeof utf8, nullptr, nullptr) > 1)
+        std::memcpy(customLabel, utf8, sizeof customLabel);
+}
 
 void setStationSource(AudioSource::Mode mode) {
     const char* name = spotifyLabel;
     if (mode == AudioSource::Mode::YTMusicDesktop || mode == AudioSource::Mode::YTMRs) name = ytmLabel;
     else if (mode == AudioSource::Mode::Folder) name = localLabel;
+    if (customLabel[0]) name = customLabel;
     brandedLabel.store(name, std::memory_order_relaxed);
 }
 
@@ -138,7 +147,11 @@ StationLabel stationLabel(uintptr_t widget) {
     if (rawEquals(widget, name, true)) return StationLabel::Branded;
     // The existing installer may already have applied this label to the
     // Spanish resource. It still identifies the WKTT slot for the other sources.
-    if (name != spotifyLabel && rawEquals(widget, spotifyLabel, true)) return StationLabel::StockWktt;
+    // After a source switch the slot still shows the previous source's label.
+    for (const char* known : {spotifyLabel, ytmLabel, localLabel, static_cast<const char*>(customLabel)}) {
+        if (*known && known != name && std::strcmp(known, name) && rawEquals(widget, known, true))
+            return StationLabel::StockWktt;
+    }
     return isStockWkttLabel(widget) ? StationLabel::StockWktt : StationLabel::Other;
 }
 

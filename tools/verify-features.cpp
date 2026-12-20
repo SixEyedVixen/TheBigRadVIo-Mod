@@ -1,0 +1,213 @@
+// Self-test for the controls presets, source cycling, ReplayGain tags and loudness measurement.
+#include <windows.h>
+#include <cassert>
+#include <cmath>
+#include <cstdio>
+#include <string>
+#include <vector>
+
+static SHORT keys[256];
+static SHORT mockKey(int key) { return key >= 0 && key < 256 ? keys[key] : 0; }
+#define GetAsyncKeyState mockKey
+#include "../src/radio-trial/RadioControls.h"
+#undef GetAsyncKeyState
+#include "../src/spatial-radio/ControlBridge.h"
+#include "../src/spatial-radio/ReplayGain.h"
+#include "../src/spatial-radio/Loudness.h"
+
+#pragma comment(lib, "xinput.lib")
+#pragma comment(lib, "winmm.lib")
+
+#define CHECK(x) do { if (!(x)) { std::printf("FAIL line %d: %s\n", __LINE__, #x); return 1; } } while (0)
+
+static std::wstring writeIni(const wchar_t* name, const char* text) {
+    wchar_t folder[MAX_PATH]{};
+    GetTempPathW(MAX_PATH, folder);
+    std::wstring path = std::wstring(folder) + name;
+    FILE* f = nullptr;
+    _wfopen_s(&f, path.c_str(), L"wb");
+    std::fputs(text, f);
+    std::fclose(f);
+    return path;
+}
+
+static int controlsTest() {
+    using namespace radio_controls;
+    const auto standardIni = writeIni(L"sr-standard.ini", "[Controls]\r\nEnabled=1\r\nAnytimeChords=1\r\n");
+    Controls controls(standardIni);
+    CHECK(controls.preset() == Preset::Standard);
+    Context wheel{true, true, true, true};
+    ULONGLONG t = 1000;
+    // The first sample of a context arms it; a button held across the change does nothing.
+    CHECK(controls.poll(wheel, XINPUT_GAMEPAD_RIGHT_SHOULDER, t) == 0);
+    CHECK(controls.poll(wheel, XINPUT_GAMEPAD_RIGHT_SHOULDER, t += 20) == 0);
+    CHECK(controls.poll(wheel, 0, t += 20) == 0);
+    CHECK(controls.poll(wheel, XINPUT_GAMEPAD_RIGHT_SHOULDER, t += 20) == Next);
+    CHECK(controls.poll(wheel, XINPUT_GAMEPAD_LEFT_SHOULDER, t += 20) == Previous);
+    CHECK(controls.poll(wheel, XINPUT_GAMEPAD_Y, t += 20) == VolumeUp);
+    CHECK(controls.poll(wheel, radio_pad::kRightTrigger, t += 20) == SeekForward);
+    CHECK(controls.poll(wheel, XINPUT_GAMEPAD_X, t += 20) == Source);
+    // Play/pause fires on release; a two-second hold is repeat instead.
+    CHECK(controls.poll(wheel, XINPUT_GAMEPAD_LEFT_THUMB, t += 20) == 0);
+    CHECK(controls.poll(wheel, 0, t += 200) == PlayPause);
+    CHECK(controls.poll(wheel, XINPUT_GAMEPAD_LEFT_THUMB, t += 20) == 0);
+    CHECK(controls.poll(wheel, XINPUT_GAMEPAD_LEFT_THUMB, t += 2100) == Repeat);
+    CHECK(controls.poll(wheel, 0, t += 20) == 0);
+    // Keyboard on the wheel.
+    keys['L'] = static_cast<SHORT>(0x8000);
+    CHECK(controls.poll(wheel, 0, t += 20) == Next);
+    keys['L'] = 0;
+    CHECK(controls.poll(wheel, 0, t += 20) == 0);
+    // Wheel closed while seated: the exit button counts, the wheel buttons do not.
+    Context driving{true, false, true, true};
+    CHECK(controls.poll(driving, 0, t += 20) == 0);
+    CHECK(controls.poll(driving, XINPUT_GAMEPAD_RIGHT_SHOULDER, t += 20) == 0);
+    CHECK(controls.poll(driving, 0, t += 20) == 0);
+    CHECK(controls.poll(driving, XINPUT_GAMEPAD_Y, t += 20) == ExitTap);
+    CHECK(controls.poll(driving, 0, t += 20) == 0);
+    // An anytime chord with View: View + Y is volume, not the exit button.
+    CHECK(controls.poll(driving, XINPUT_GAMEPAD_BACK, t += 20) == 0);
+    CHECK(controls.poll(driving, XINPUT_GAMEPAD_BACK | XINPUT_GAMEPAD_Y, t += 20) == VolumeUp);
+    CHECK(controls.poll(driving, 0, t += 20) == 0);
+    // Ctrl+Alt+L anytime.
+    keys[VK_CONTROL] = keys[VK_MENU] = keys['L'] = static_cast<SHORT>(0x8000);
+    CHECK(controls.poll(driving, 0, t += 20) == Next);
+    keys[VK_CONTROL] = keys[VK_MENU] = keys['L'] = 0;
+    CHECK(controls.poll(driving, 0, t += 20) == 0);
+    // Without focus nothing fires.
+    Context away{false, true, true, true};
+    CHECK(controls.poll(away, XINPUT_GAMEPAD_RIGHT_SHOULDER, t += 20) == 0);
+
+    // A settings file from before presets keeps its B/X wheel layout.
+    const auto legacyIni = writeIni(L"sr-legacy.ini", "[Controls]\r\nRadioNextPad=8192\r\nRadioPreviousPad=16384\r\n");
+    Controls legacy(legacyIni);
+    CHECK(legacy.preset() == Preset::Classic);
+    CHECK(legacy.poll(wheel, 0, t += 20) == 0);
+    CHECK(legacy.poll(wheel, XINPUT_GAMEPAD_B, t += 20) == Next);
+    CHECK(legacy.poll(wheel, XINPUT_GAMEPAD_X, t += 20) == Previous);
+    const auto customIni = writeIni(L"sr-custom.ini", "[Controls]\r\nRadioNextPad=4096\r\n");
+    CHECK(Controls(customIni).preset() == Preset::Custom);
+    DeleteFileW(standardIni.c_str());
+    DeleteFileW(legacyIni.c_str());
+    DeleteFileW(customIni.c_str());
+    return 0;
+}
+
+static int sourceTest() {
+    using namespace radio_control;
+    const LONG all = (1 << Spotify) | (1 << YTMRs) | (1 << YTMDesktop) | (1 << Folder);
+    CHECK(nextSource(Spotify, all, all) == YTMRs);
+    CHECK(nextSource(Folder, all, all) == Spotify);
+    CHECK(nextSource(YTMRs, all, (1 << YTMRs) | (1 << Folder)) == Folder);
+    CHECK(nextSource(YTMRs, all, 1 << YTMRs) == YTMRs); // nothing else running
+    CHECK(nextSource(-1, all, 1 << Folder) == Folder);
+    const auto ini = writeIni(L"sr-cycle.ini", "[Source]\r\nCycle=ytmrs, folder, bogus\r\n");
+    CHECK(cycleMask(ini.c_str()) == ((1 << YTMRs) | (1 << Folder)));
+    DeleteFileW(ini.c_str());
+    CHECK(sourceFromMode(L"ytm-rs") == YTMRs && sourceFromMode(L"app") == Spotify && sourceFromMode(L"x") == -1);
+    CHECK(sizeof(ControlBridge) == 96);
+    return 0;
+}
+
+static int replayGainTest() {
+    using namespace replay_gain;
+    float db = 0;
+    CHECK(parseDb("-7.21 dB", db) && std::fabs(db + 7.21f) < 1e-4f);
+    CHECK(parseDb(" +3 dB", db) && db == 3.0f);
+    CHECK(!parseDb("dB", db) && !parseDb("", db) && !parseDb("99", db));
+    Gains gains;
+    applyComment(gains, "REPLAYGAIN_TRACK_GAIN=-6.50 dB", 30);
+    applyComment(gains, "replaygain_album_gain=-4.00 dB", 30);
+    CHECK(choose(gains, 1, db) && db == -6.5f);
+    CHECK(choose(gains, 2, db) && db == -4.0f);
+    CHECK(!choose(gains, 0, db));
+
+    // ID3v2.4 with a UTF-8 TXXX frame.
+    std::vector<uint8_t> tag{'I', 'D', '3', 4, 0, 0, 0, 0, 0, 0};
+    const char key[] = "REPLAYGAIN_TRACK_GAIN";
+    const char value[] = "-8.25 dB";
+    std::vector<uint8_t> body{3};
+    body.insert(body.end(), key, key + sizeof key);       // with its terminator
+    body.insert(body.end(), value, value + sizeof value - 1);
+    std::vector<uint8_t> frame{'T', 'X', 'X', 'X', 0, 0, 0, static_cast<uint8_t>(body.size()), 0, 0};
+    frame.insert(frame.end(), body.begin(), body.end());
+    tag[9] = static_cast<uint8_t>(frame.size() + 16);
+    tag.insert(tag.end(), frame.begin(), frame.end());
+    tag.resize(tag.size() + 16, 0); // padding
+    wchar_t folder[MAX_PATH]{};
+    GetTempPathW(MAX_PATH, folder);
+    const std::wstring mp3 = std::wstring(folder) + L"sr-gain.mp3";
+    FILE* f = nullptr;
+    _wfopen_s(&f, mp3.c_str(), L"wb");
+    std::fwrite(tag.data(), 1, tag.size(), f);
+    std::fclose(f);
+    const auto read = replay_gain::read(mp3);
+    DeleteFileW(mp3.c_str());
+    CHECK(read.hasTrack && std::fabs(read.track + 8.25f) < 1e-4f && !read.hasAlbum);
+
+    // FLAC with a Vorbis comment block.
+    std::vector<uint8_t> flac{'f', 'L', 'a', 'C'};
+    std::vector<uint8_t> comments{4, 0, 0, 0, 't', 'e', 's', 't', 1, 0, 0, 0};
+    const std::string comment = "REPLAYGAIN_ALBUM_GAIN=-2.50 dB";
+    comments.push_back(static_cast<uint8_t>(comment.size()));
+    comments.insert(comments.end(), {0, 0, 0});
+    comments.insert(comments.end(), comment.begin(), comment.end());
+    flac.insert(flac.end(), {0x84, 0, 0, static_cast<uint8_t>(comments.size())});
+    flac.insert(flac.end(), comments.begin(), comments.end());
+    const std::wstring flacPath = std::wstring(folder) + L"sr-gain.flac";
+    _wfopen_s(&f, flacPath.c_str(), L"wb");
+    std::fwrite(flac.data(), 1, flac.size(), f);
+    std::fclose(f);
+    const auto album = replay_gain::read(flacPath);
+    DeleteFileW(flacPath.c_str());
+    CHECK(album.hasAlbum && std::fabs(album.album + 2.5f) < 1e-4f);
+    return 0;
+}
+
+static int loudnessTest() {
+    // A 997 Hz sine at -20 dBFS in both channels measures -20 LUFS (-23 in one channel).
+    loudness::Meter meter;
+    std::vector<short> pcm(2 * 44100);
+    for (int second = 0; second < 5; ++second) {
+        for (size_t i = 0; i < 44100; ++i) {
+            const double v = 0.1 * std::sin(2 * 3.14159265358979 * 997.0 * (second * 44100.0 + i) / 44100.0);
+            pcm[2 * i] = pcm[2 * i + 1] = static_cast<short>(std::lround(v * 32767));
+        }
+        meter.add(pcm.data(), 44100);
+    }
+    double lufs = 0;
+    CHECK(meter.integrated(lufs));
+    CHECK(std::fabs(lufs + 20.0) < 0.3);
+    CHECK(std::fabs(loudness::gainFor(lufs) - 2.0f) < 0.3f);
+    // The cache keeps a value only while the file is unchanged.
+    wchar_t folder[MAX_PATH]{};
+    GetTempPathW(MAX_PATH, folder);
+    const std::wstring track = std::wstring(folder) + L"sr-track.bin", cacheFile = std::wstring(folder) + L"sr-loudness.txt";
+    FILE* f = nullptr;
+    _wfopen_s(&f, track.c_str(), L"wb");
+    std::fputs("audio", f);
+    std::fclose(f);
+    DeleteFileW(cacheFile.c_str());
+    {
+        loudness::Cache cache;
+        cache.open(cacheFile);
+        cache.store(track, -4.5f);
+    }
+    loudness::Cache reopened;
+    reopened.open(cacheFile);
+    float gain = 0;
+    CHECK(reopened.find(track, gain) && std::fabs(gain + 4.5f) < 0.01f);
+    _wfopen_s(&f, track.c_str(), L"ab");
+    std::fputs("more", f);
+    std::fclose(f);
+    CHECK(!reopened.find(track, gain));
+    DeleteFileW(track.c_str());
+    DeleteFileW(cacheFile.c_str());
+    return 0;
+}
+
+int main() {
+    if (controlsTest() || sourceTest() || replayGainTest() || loudnessTest()) return 1;
+    std::printf("Features PASS: control presets, holds, chords and exit taps, source cycling, ReplayGain tags, loudness and its cache.\n");
+    return 0;
+}

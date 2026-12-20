@@ -8,9 +8,10 @@ inline std::wstring radioStopName(DWORD pid) {
 
 class RadioLifetime {
 public:
-    explicit RadioLifetime(DWORD pid)
+    // interrupt (optional, not owned): an event that also ends this lifetime, such as a source switch.
+    explicit RadioLifetime(DWORD pid, HANDLE interrupt = nullptr)
         : game(OpenProcess(SYNCHRONIZE, FALSE, pid)),
-          stop(OpenEventW(SYNCHRONIZE, FALSE, radioStopName(pid).c_str())) {}
+          stop(OpenEventW(SYNCHRONIZE, FALSE, radioStopName(pid).c_str())), interrupt(interrupt) {}
     ~RadioLifetime() {
         if (stop) CloseHandle(stop);
         if (game) CloseHandle(game);
@@ -20,9 +21,9 @@ public:
     explicit operator bool() const { return game && stop; }
     bool alive(DWORD milliseconds = 0) const {
         if (!*this) return false;
-        const HANDLE signals[]{game, stop};
-        return WaitForMultipleObjects(2, signals, FALSE, milliseconds) == WAIT_TIMEOUT;
+        const HANDLE signals[]{game, stop, interrupt};
+        return WaitForMultipleObjects(interrupt ? 3 : 2, signals, FALSE, milliseconds) == WAIT_TIMEOUT;
     }
 private:
-    HANDLE game, stop;
+    HANDLE game, stop, interrupt;
 };
