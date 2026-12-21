@@ -101,6 +101,12 @@ try {
 } finally {
     $env:TEMP = $originalTemp
     $env:TMP = $originalTmp
-    [IO.Directory]::Delete($temp, $false)
+    for ($attempt = 0; $attempt -lt 5 -and (Test-Path -LiteralPath $temp); $attempt++) {
+        try { Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction Stop }
+        catch {
+            if ($attempt -eq 4) { throw }
+            Start-Sleep -Milliseconds 250
+        }
+    }
 }
 Get-FileHash -LiteralPath $exe
