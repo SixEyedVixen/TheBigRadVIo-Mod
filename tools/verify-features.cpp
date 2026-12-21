@@ -78,6 +78,16 @@ static int controlsTest() {
     Context away{false, true, true, true};
     CHECK(controls.poll(away, XINPUT_GAMEPAD_RIGHT_SHOULDER, t += 20) == 0);
 
+    // LB + RT / LB + LT switches weapons in the same slot on the shared quick-select wheel.
+    // Neither Standard nor Classic should seek when LB is held, even if LB is released first.
+    CHECK(controls.poll(wheel, 0, t += 20) == 0);
+    CHECK(controls.poll(wheel, XINPUT_GAMEPAD_LEFT_SHOULDER, t += 20) == Previous);
+    CHECK(controls.poll(wheel, XINPUT_GAMEPAD_LEFT_SHOULDER | radio_pad::kRightTrigger, t += 20) == 0);
+    CHECK(controls.poll(wheel, radio_pad::kRightTrigger, t += 20) == 0);
+    CHECK(controls.poll(wheel, 0, t += 20) == 0);
+    CHECK(controls.poll(wheel, radio_pad::kRightTrigger, t += 20) == SeekForward);
+    CHECK(controls.poll(wheel, 0, t += 20) == 0);
+
     // A settings file from before presets keeps its B/X wheel layout.
     const auto legacyIni = writeIni(L"sr-legacy.ini", "[Controls]\r\nRadioNextPad=8192\r\nRadioPreviousPad=16384\r\n");
     Controls legacy(legacyIni);
@@ -85,6 +95,15 @@ static int controlsTest() {
     CHECK(legacy.poll(wheel, 0, t += 20) == 0);
     CHECK(legacy.poll(wheel, XINPUT_GAMEPAD_B, t += 20) == Next);
     CHECK(legacy.poll(wheel, XINPUT_GAMEPAD_X, t += 20) == Previous);
+    // In Classic, LB is unbound so holding LB suppresses all wheel actions (weapon wheel).
+    CHECK(legacy.poll(wheel, 0, t += 20) == 0);
+    CHECK(legacy.poll(wheel, XINPUT_GAMEPAD_LEFT_SHOULDER, t += 20) == 0);
+    CHECK(legacy.poll(wheel, XINPUT_GAMEPAD_LEFT_SHOULDER | radio_pad::kRightTrigger, t += 20) == 0);
+    CHECK(legacy.poll(wheel, radio_pad::kRightTrigger, t += 20) == 0);
+    CHECK(legacy.poll(wheel, XINPUT_GAMEPAD_LEFT_SHOULDER | XINPUT_GAMEPAD_B, t += 20) == 0);
+    CHECK(legacy.poll(wheel, 0, t += 20) == 0);
+    CHECK(legacy.poll(wheel, radio_pad::kRightTrigger, t += 20) == SeekForward);
+    CHECK(legacy.poll(wheel, 0, t += 20) == 0);
     const auto customIni = writeIni(L"sr-custom.ini", "[Controls]\r\nRadioNextPad=4096\r\n");
     CHECK(Controls(customIni).preset() == Preset::Custom);
     DeleteFileW(standardIni.c_str());

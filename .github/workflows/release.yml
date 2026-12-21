@@ -145,6 +145,7 @@ jobs:
             "- Updated **YT Music Radio** wheel icon using the ``ytm-rs`` logo"
             "- Compatible with upstream VODKA, the custom VODKA gyro-weather fork, **Larp More Better (``v0.6.3``)**, and **Tequila (``main``)** on build ``1.0.2.1``"
             "- **New in 2.1.0-ytmrs.2:** ``SpotifyRadioSetup.exe`` and ``Install.mjs`` now recognize ``tequila.exe`` alongside ``larp.exe``, ``vodka.exe``, and ``game_scarlett_master.exe`` (and block installs while ``tequila`` / ``tequila-launcher`` is running). See README for LMB/Tequila ViceHook load-order notes."
+            "- **New in 2.1.0-ytmrs.3 (hotfix):** Fixes a ``GET_CLOSEST_VEHICLE`` null-dereference crash/deadlock on build ``1.0.2.1`` when ``NpcRadio=1`` is enabled (signature-verified null guards at ``0x4AAD51E`` and ``0x4BEBB60``) and stops ``LB + RT`` / ``LB + LT`` weapon-slot switching from seeking music on the shared quick-select wheel (``0x2c790e9c``)."
             ""
             "See [docs/ytm-rs-integration.md](https://github.com/SixEyedVixen/TheBigRadVIo-Mod/blob/$($env:TAG)/docs/ytm-rs-integration.md) and [CHANGELOG.md](https://github.com/SixEyedVixen/TheBigRadVIo-Mod/blob/$($env:TAG)/CHANGELOG.md) for details."
             ""

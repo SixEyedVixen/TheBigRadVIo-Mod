@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.1.0-ytmrs.3
+
+- Fix a `GET_CLOSEST_VEHICLE` (`0xC9BAE7E4AD0BA2FC`) crash and deadlock on build `1.0.2.1` (`1794606036`) when traffic radio (`NpcRadio=1`) is enabled. Install two signature-verified null-guard relays inside the native (`0x4AAD51E` after `0x4EB3780`, and `0x4BEBB60` after `0x4DA10F0`) so invalid/streaming vehicles or occupants are skipped cleanly instead of faulting while holding `nativeLock` (`0xAAD44E0`). If the signatures do not match another build, traffic radio disables calling the unguarded native.
+- Fix `LB + RT` / `LB + LT` (switching weapons in the same slot on the shared quick-select wheel `0x2c790e9c`) also seeking music. Suppress `SeekForward` / `SeekBack` while `LB` is held (and all unbound-`LB` wheel pad actions in `Classic` preset), including when `LB` is released slightly before `RT` / `LT`, and add regression tests to `verify-features.cpp`.
+
 ## 2.1.0-ytmrs.2
 
 - Recognize `tequila.exe` as a supported runner in `RunnerIdentity.cs` and `Install.mjs` (blocks installs while `tequila` / `tequila-launcher` is running, without blocking on `tequila-mods`).

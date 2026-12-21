@@ -104,10 +104,32 @@ public:
         const bool chord = down(VK_CONTROL) && down(VK_MENU);
         const bool anytime = context.listening && !context.wheel;
         const bool modifierHeld = anytimeChords_ && modifier_ && held(pad, modifier_);
+        const bool lbHeld = held(pad, XINPUT_GAMEPAD_LEFT_SHOULDER);
+        uint32_t wheelBlocked = 0;
+        if (context.wheel) {
+            for (size_t i = 0; i < kActions; ++i) {
+                const uint32_t bit = 1u << i;
+                const uint32_t binding = wheelPad_[i];
+                // Holding LB opens the weapon wheel, which shares HUD_QUICK_SELECT (0x2c790e9c) with
+                // the radio wheel. LB + RT / LB + LT switches weapons in the same slot; never treat
+                // those (or unbound-LB wheel buttons in Classic) as radio actions, even if LB is
+                // released slightly before RT/LT.
+                const bool isSeek = bit == SeekForward || bit == SeekBack;
+                const bool conflict = binding && !(binding & XINPUT_GAMEPAD_LEFT_SHOULDER) &&
+                    (preset_ == Preset::Classic || isSeek);
+                if (!conflict) continue;
+                const bool downNow = held(pad, binding);
+                if (lbHeld && downNow) lbBlocked_ |= bit;
+                else if (!downNow) lbBlocked_ &= ~bit;
+                if (lbHeld || (lbBlocked_ & bit)) wheelBlocked |= bit;
+            }
+        } else {
+            lbBlocked_ = 0;
+        }
         uint32_t active = 0;
         for (size_t i = 0; i < kActions; ++i) {
             const uint32_t bit = 1u << i;
-            if (context.wheel && (held(pad, wheelPad_[i]) || (!chord && down(keys_[i])))) active |= bit;
+            if (context.wheel && ((!(wheelBlocked & bit) && held(pad, wheelPad_[i])) || (!chord && down(keys_[i])))) active |= bit;
             if ((context.wheel || anytime) && chord && down(keys_[i])) active |= bit;
             if (anytime && modifierHeld && held(pad, anytimePad_[i])) active |= bit;
         }
@@ -145,6 +167,7 @@ public:
     void reset() {
         ready_ = false;
         previous_ = 0;
+        lbBlocked_ = 0;
         holdStart_ = 0;
         holdFired_ = false;
     }
@@ -155,7 +178,7 @@ private:
 
     std::array<uint32_t, kActions> wheelPad_{}, anytimePad_{};
     std::array<UINT, kActions> keys_{};
-    uint32_t modifier_ = 0, exitPad_ = 0, previous_ = 0, scope_ = 0;
+    uint32_t modifier_ = 0, exitPad_ = 0, previous_ = 0, scope_ = 0, lbBlocked_ = 0;
     UINT exitKey_ = 0;
     ULONGLONG holdStart_ = 0;
     Preset preset_ = Preset::Standard;

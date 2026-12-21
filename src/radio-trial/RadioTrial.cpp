@@ -547,6 +547,10 @@ void trial() {
     enum class Outside { DoubleTap, Always, Never };
     Outside outside = Outside::DoubleTap;
     world_radio::Traffic traffic;
+    const bool closestVehicleSafe = world_radio::installClosestVehicleGuard(base);
+    logLine(closestVehicleSafe
+        ? "[RadioWorld] GET_CLOSEST_VEHICLE null guard installed."
+        : "[RadioWorld] GET_CLOSEST_VEHICLE null guard unavailable; traffic radio disabled.");
     const auto readLiveSettings = [&] {
         const wchar_t* ini = settingsFile.c_str();
         controls.load(ini);
@@ -559,7 +563,8 @@ void trial() {
         outside = !_wcsicmp(outsideText, L"Always") ? Outside::Always
                 : !_wcsicmp(outsideText, L"Never") ? Outside::Never : Outside::DoubleTap;
         traffic.configure(GetPrivateProfileIntW(L"Vehicle", L"NpcChance", 10, ini),
-                          GetPrivateProfileIntW(L"Vehicle", L"NpcRadio", 1, ini) == 1);
+                          GetPrivateProfileIntW(L"Vehicle", L"NpcRadio", 1, ini) == 1,
+                          closestVehicleSafe);
         pause_signal::pauseOnFocusLoss = GetPrivateProfileIntW(L"Behavior", L"PauseOnFocusLoss", 0, ini) == 1;
         wchar_t customName[64]{};
         GetPrivateProfileStringW(L"Station", L"Name", L"", customName, ARRAYSIZE(customName), ini);
