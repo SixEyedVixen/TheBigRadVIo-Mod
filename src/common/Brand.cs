@@ -3,7 +3,7 @@ using System.Reflection;
 
 internal static class Brand
 {
-    internal const string Version = "2.1.0-ytmrs.4";
+    internal const string Version = "2.1.0-ytmrs.5";
     internal static readonly Color Background = Color.FromArgb(19, 12, 28);
     internal static readonly Color Surface = Color.FromArgb(34, 23, 48);
     internal static readonly Color Border = Color.FromArgb(93, 65, 111);

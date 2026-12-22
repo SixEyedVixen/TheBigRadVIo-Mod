@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.0-ytmrs.5
+
+- Fix the station never loading on **Larp More Better** and **Tequila** with their default settings. Both replace the game's lock routine at startup (`LARP_TTAS_SPINFIX`), which the mod took for an unknown game build and refused to start. It now recognizes the replacement and uses it. The log says so, or names the lock routine when it really is unknown.
+
 ## 2.1.0-ytmrs.4
 
 - **Radio volume for the game's own stations.** On the open radio wheel, hold **D-Pad Left** or **Q** and press **Y / B** or **Up / Down** to move the game's media volume in steps of 10 %. A small strip shows the level (`[Card] Hud`). On Spotify Radio the arrow keys change that source's own volume. Works with ViceHook and VISE; `[RadioVolume]` turns it off or changes the buttons. Based on RadioVolume by LoronsoDev, with offsets from SpurgtFuglen (both MIT).

@@ -12,6 +12,7 @@ static SHORT mockKey(int key) { return key >= 0 && key < 256 ? keys[key] : 0; }
 #include "../src/radio-trial/RadioControls.h"
 #include "../src/radio-trial/StockRadioVolume.h"
 #undef GetAsyncKeyState
+#include "../src/radio-trial/LockEntry.h"
 #include "../src/spatial-radio/AudioSource.h"
 #include "../src/spatial-radio/ControlBridge.h"
 #include "../src/spatial-radio/ReplayGain.h"
@@ -197,6 +198,44 @@ static int stockVolumeTest() {
     return 0;
 }
 
+// The game's lock routine as shipped, and with the jumps Larp More Better and Tequila write over it.
+static int lockEntryTest() {
+    using lock_entry::State;
+    constexpr uint8_t original[]{0x41,0x57,0x41,0x56,0x56,0x57,0x55,0x53,0x48,0x83,0xec,0x28,0x8b,0x69,0x1c,0x48};
+    auto* const code = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x3000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
+    CHECK(code);
+    DWORD old = 0;
+    CHECK(VirtualProtect(code + 0x2000, 0x1000, PAGE_READWRITE, &old));
+    const auto write = [&](int32_t target, size_t covered) {
+        std::memcpy(code, original, sizeof original);
+        if (!covered) return;
+        std::memset(code, 0xcc, covered);
+        code[0] = 0xe9;
+        const int32_t distance = target - 5;
+        std::memcpy(code + 1, &distance, sizeof distance);
+    };
+    const auto state = [&] { return lock_entry::inspect(reinterpret_cast<uintptr_t>(code), original); };
+    write(0, 0);
+    CHECK(state() == State::Original);
+    write(0x1000, 12); // the whole prologue, as LARP_TTAS_SPINFIX does
+    CHECK(state() == State::Replaced);
+    write(0x1000, 5); // the jump alone, as LARP_RECOMP does
+    CHECK(state() == State::Replaced);
+    write(0x2000, 12); // a jump to data
+    CHECK(state() == State::Unknown);
+    write(0x1000, 12);
+    code[13] ^= 1; // another routine
+    CHECK(state() == State::Unknown);
+    write(0x1000, 16);
+    CHECK(state() == State::Unknown);
+    write(0, 0);
+    code[0] = 0x90;
+    CHECK(state() == State::Unknown);
+    CHECK(lock_entry::inspect(8, original) == State::Unknown);
+    VirtualFree(code, 0, MEM_RELEASE);
+    return 0;
+}
+
 static int replayGainTest() {
     using namespace replay_gain;
     float db = 0;
@@ -295,7 +334,7 @@ static int loudnessTest() {
 }
 
 int main() {
-    if (controlsTest() || sourceTest() || aliasTest() || stockVolumeTest() || replayGainTest() || loudnessTest()) return 1;
-    std::printf("Features PASS: control presets, holds, chords and exit taps, source cycling and names, radio volume, ReplayGain tags, loudness and its cache.\n");
+    if (controlsTest() || sourceTest() || aliasTest() || lockEntryTest() || stockVolumeTest() || replayGainTest() || loudnessTest()) return 1;
+    std::printf("Features PASS: control presets, holds, chords and exit taps, source cycling and names, replaced lock routine, radio volume, ReplayGain tags, loudness and its cache.\n");
     return 0;
 }

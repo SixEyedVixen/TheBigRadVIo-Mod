@@ -40,6 +40,7 @@ RADIO_IMPORT void showNotification(const char*);
 #include "../spatial-radio/ControlBridge.h"
 #include "RadioControls.h"
 #include "StockRadioVolume.h"
+#include "LockEntry.h"
 #include "WorldRadio.h"
 namespace {
 std::atomic<bool> radioStopping{false};
@@ -109,11 +110,18 @@ bool supported(uintptr_t base) {
     constexpr uint8_t append[]{0x48,0x63,0x87,0x40,0x08,0,0,0x8d,0x48,0x01,0x89,0x8f,0x40,0x08,0,0,0x4c,0x89,0x64,0xc7,0x40};
     constexpr uint8_t enter[]{0x41,0x57,0x41,0x56,0x56,0x57,0x55,0x53,0x48,0x83,0xec,0x28,0x8b,0x69,0x1c,0x48};
     constexpr uint8_t leave[]{0x48,0x8b,0x01,0xff,0x49,0x10,0x75,0x2a,0x49,0xb8,0,0,0,0,0xff,0xff};
+    using Lock = lock_entry::State;
+    const auto acquire = base ? lock_entry::inspect(base + enterLockCode, enter) : Lock::Unknown;
+    const auto release = base ? lock_entry::inspect(base + leaveLockCode, leave) : Lock::Unknown;
+    if (acquire == Lock::Unknown || release == Lock::Unknown)
+        logLine("[SpotifyRadio] The game's lock routines were not recognized.");
+    else if (acquire == Lock::Replaced || release == Lock::Replaced)
+        logLine("[SpotifyRadio] The runner replaces the game's lock routines; using its versions.");
     return base && getGameVersion() == xboxBuild &&
         matches(base + 0x4c08390, count) && matches(base + 0x5335960, lookup) &&
         matches(base + stationAllocator, allocate) && matches(base + stationConstructor, construct) &&
         matches(base + stationInitializer, initialize) && matches(base + 0x19843c9, append) &&
-        matches(base + enterLockCode, enter) && matches(base + leaveLockCode, leave) &&
+        acquire != Lock::Unknown && release != Lock::Unknown &&
         nativeExists(countNative) && nativeExists(indexNative) && nativeExists(nameNative) &&
         nativeExists(retuningNative) && nativeExists(pedNative) && nativeExists(seatedNative);
 }

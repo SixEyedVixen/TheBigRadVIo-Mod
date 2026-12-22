@@ -109,6 +109,13 @@ Most options apply **live** while playing (toggling `[Controls] Enabled` or `[Pe
 
 - **No audio from Spotify / YTMDesktop / `ytm-rs`:** Confirm the player is actively outputting audio, isn't muted inside the app itself, and (if using a saved `SilentEndpointId`) is still routed to that silent device.
 - **Station stuck on WKTT / silent:** Make sure your game build is `1.0.2.1` (`1794606036`) and check `mods\SpotifyRadioDesktop.log` / `mods\SpotifySpatialAudio.log`. On Tequila, verify `ViceHook.dll` loads before `zSpotifyRadioTrial.dll`.
+- **Station never appears on Larp More Better or Tequila (`2.1.0-ytmrs.4` and older):** the runner's `LARP_TTAS_SPINFIX` option stopped the mod from starting. Update to `2.1.0-ytmrs.5`. To stay on an older version, turn the option off instead; in Larp More Better, add this at the end of `lmb.toml`:
+
+  ```toml
+  [overrides]
+  LARP_TTAS_SPINFIX = "0"
+  ```
+
 - **Reporting issues:** Use the installer's **Diagnostics** export (preferred over raw personal logs) and include your game build, runner, loader, and source on [GitHub Issues](https://github.com/SixEyedVixen/TheBigRadVIo-Mod/issues).
 - **Build from source:** Run `build.cmd` and `installer\Build.ps1`, or trigger [`.github/workflows/release.yml`](.github/workflows/release.yml) on a `v*` tag. See [installer/README.md](installer/README.md).
 
