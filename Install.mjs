@@ -8,7 +8,7 @@ import { prepareWkttLogo } from './tools/prepare-wktt-logo.mjs';
 import { reencodeChunk } from './tools/reencode-chunk.mjs';
 
 const packageRoot = path.dirname(fileURLToPath(import.meta.url));
-import { SetupTransaction, assertUnredirectedPaths, withLock, readJson, digest as hash, exists, check as assert } from './tools/setup-transaction.mjs';
+import { SetupTransaction, assertUnredirectedPaths, withLock, readJson, writeJson, digest as hash, exists, check as assert } from './tools/setup-transaction.mjs';
 
 const legacyPlugin = 'SpotifyRadioTrial.dll';
 const plugin = 'zSpotifyRadioTrial.dll';
@@ -16,6 +16,7 @@ const helpers = ['SpotifySpatialAudio.exe', 'SpotifyRadioMetadata.exe'];
 const visePlugin = 'SpotifyRadioVise.asi';
 const config = 'SpotifyRadio.ini';
 const legacyYtmFiles = ['zYTMusicRadioTrial.dll', 'YTMusicSpatialAudio.exe', 'YTMusicRadioMetadata.exe', 'YTMusicRadio.ini'];
+const mixerJournal = 'SpotifyMixerRecovery.ini';
 const iniBackupPrefix = 'Destination INI backup: ';
 const logs = ['SpotifyRadioDesktop.log', 'SpotifySpatialAudio.log'];
 const stationTexture = 'data/ttdb/ui/ttdb_ui.ttpf';
@@ -237,6 +238,40 @@ function verifyLayout(layout) {
     if (exists(mods)) assert(key(fs.realpathSync(mods)) === key(mods), 'Redirected mods folder in ' + root);
 }
 
+// Volume Mixer mode lowers the player in Windows and keeps its own level in this journal until it is restored. Once the
+// helper is gone nothing else would restore it, so this runs before the helper is removed or moved to another folder.
+function restorePlayerVolume(mods, payload, runHelper) {
+    const journal = path.join(mods, mixerJournal);
+    if (!exists(journal)) return;
+    runHelper(path.join(payload, 'mods', 'SpotifySpatialAudio.exe'), mods);
+    assert(!exists(journal), 'Your music player is still turned down in the Windows Volume Mixer. Open the player, play a song ' +
+        'and run setup again so its volume can be restored. If you already raised it yourself, delete ' + journal);
+}
+
+const runVolumeHelper = (helper, mods) => spawnSync(helper, ['--restore-player-volume', mods], {windowsHide: true, timeout: 15000});
+
+// A custom logo.png is applied by the metadata helper after the game closes. If that stopped between the game archive
+// and the manifests, this file names both hashes (LogoPatch in RadioExtras.cs) and the record is completed here.
+async function finishPendingLogo(layout, game) {
+    if (!game) return;
+    const pending = path.join(game, 'SpotifyRadio-logo-pending.json');
+    if (!exists(pending)) return;
+    const sharedFile = ownerFile(game);
+    assertUnredirectedPaths([pending, sharedFile, layout.journal]);
+    let change = null;
+    try { change = readJson(pending); } catch { /* An unreadable note is dropped; the hash checks still apply. */ }
+    const valid = [change?.before, change?.after].every(value => /^[a-f0-9]{64}$/.test(value));
+    const texture = path.join(game, ...stationTexture.split('/'));
+    if (valid && exists(texture) && await hash(texture) === change.after) {
+        for (const [file, record] of [[sharedFile, exists(sharedFile) ? readJson(sharedFile) : null], [layout.journal, layout.manifest]]) {
+            if (record?.patched?.[stationTexture] !== change.before) continue;
+            record.patched[stationTexture] = change.after;
+            writeJson(file, record);
+        }
+    }
+    fs.unlinkSync(pending);
+}
+
 function gameFiles(game, resourceList) {
     return resourceList.map(([name, original]) => ({
         name, original, file: path.join(game, ...name.split('/')),
@@ -356,6 +391,7 @@ export async function runSetup(action, layout, game, {
     artwork = stationArtwork,
     allowRecoveredArtwork = false,
     patchArtwork = (backup, stage, mode) => renderArtwork(backup, stage, mode, payload),
+    runHelper = runVolumeHelper,
     patchResource = (item, stage) => item.name === 'data.rpf'
         ? prepareName(item.file, stage)
         : patchArtwork(item.file, stage, 'app'),
@@ -380,6 +416,8 @@ export async function runSetup(action, layout, game, {
     verifyLayout(manifest ? layout : {...layout, mods: targetMods});
     if (action === 'install') assert(!manifest, 'Spotify Radio is already installed here.');
     else assert(manifest, 'No managed Spotify Radio installation found.');
+    if (action === 'uninstall' || !sameLoader && manifest) restorePlayerVolume(mods, payload, runHelper);
+    await finishPendingLogo(layout, game);
     const targets = game ? gameFiles(game, resourceList) : [];
     const sharedFile = game && ownerFile(game);
     const shared = sharedFile && exists(sharedFile) ? validateOwners(readJson(sharedFile)) : null;
@@ -461,12 +499,12 @@ export async function runSetup(action, layout, game, {
     const recoveringOwners = Boolean(game && !owners.some(owner => key(owner) === key(root)));
     const recordedPatch = manifest.patched;
     if (shared)
-        assert(targets.every(item => shared.patched?.[item.name] === recordedPatch?.[item.name] ||
-            (item.name === stationTexture && recordedPatch?.[item.name] === artwork.previous &&
-             shared.patched?.[item.name] === artwork.current)),
+        assert(targets.every(item => item.name === stationTexture ||
+            shared.patched?.[item.name] === recordedPatch?.[item.name]),
             'The game and runner manifests record different resource hashes.');
-    // Other runners can still hold the approved old artwork hash after one
-    // owner updates the shared archive. Every other hash must still match.
+    // Other runners can still hold an older artwork hash after one owner updates
+    // the shared archive or applies a custom logo. The shared record is the one
+    // checked against the archive. Every other hash must still match.
     const patchedByRunner = shared?.patched ?? recordedPatch;
     if (recoveringOwners) await verifyPatched(targets, patchedByRunner, false);
     const old = await verifiedFiles(mods, manifest, [installedPlugin, ...helpers], action);
@@ -656,7 +694,7 @@ function readSourceSettings(ini) {
     const value = pattern => source.find(line => pattern.test(line))
         ?.replace(/^[^=]*=/, '').trim().replace(/^(['"])(.*)\1$/, '$2');
     const rawMode = (value(/^\s*Mode\s*=/i) ?? 'app').toLowerCase();
-    const mode = rawMode === 'spotify' ? 'app' : rawMode === 'ytm-rs' ? 'ytmrs' : rawMode;
+    const mode = {spotify: 'app', 'ytm-rs': 'ytmrs', 'youtube-music-desktop': 'ytmdesktop', local: 'folder'}[rawMode] ?? rawMode;
     return {original, lines, eol, start, end, source, mode,
         folder: value(/^\s*Folder\s*=/i) ?? ''};
 }
@@ -695,6 +733,7 @@ export async function configureSource(layout, mode, folder, beforeCommit = () =>
         game = fs.realpathSync(game);
     }
     let transaction = new SetupTransaction(layout.root, game);
+    await finishPendingLogo(layout, game);
     const sharedFile = game && transaction.file(ownerFile(game));
     const shared = sharedFile && exists(sharedFile) ? validateOwners(readJson(sharedFile)) : null;
     const currentArtwork = artworkMode(shared?.artworkMode ?? layout.manifest.artworkMode);
@@ -704,10 +743,6 @@ export async function configureSource(layout, mode, folder, beforeCommit = () =>
         if (soleOwner && (shared.version === 1 || allowRecoveredArtwork)) {
             const targets = gameFiles(game, resourceList);
             const target = targets.find(item => item.name === stationTexture);
-            const previous = layout.manifest.patched?.[stationTexture];
-            const onDisk = shared.patched?.[stationTexture];
-            assert(previous === onDisk || (previous === stationArtwork.previous && onDisk === stationArtwork.current),
-                'The game and runner manifests record different resource hashes.');
             assert(shared.patched?.['data.rpf'] === layout.manifest.patched?.['data.rpf'],
                 'The game and runner manifests record different resource hashes.');
             patched = {...shared.patched};

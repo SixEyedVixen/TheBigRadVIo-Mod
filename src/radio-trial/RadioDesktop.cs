@@ -75,8 +75,15 @@ internal static class RadioDesktop {
         return value.ToString();
     }
 
+    // [Source] Mode in lower case, with the other accepted names replaced as in AudioSource.h and ControlBridge.h.
+    internal static string SourceMode(string folder) {
+        string mode = Option(folder, "Source", "Mode", "app").Trim().ToLowerInvariant();
+        return mode == "spotify" ? "app" : mode == "ytm-rs" ? "ytmrs" : mode == "youtube-music-desktop" ? "ytmdesktop" :
+            mode == "local" ? "folder" : mode;
+    }
+
     static Func<GlobalSystemMediaTransportControlsSession,bool> SessionFilter(string folder) {
-        var mode = Option(folder, "Source", "Mode", "app");
+        var mode = SourceMode(folder);
         if (String.Equals(mode, "app", StringComparison.OrdinalIgnoreCase) ||
             String.Equals(mode, "spotify", StringComparison.OrdinalIgnoreCase))
             return session => SpotifyMetadataSource(session.SourceAppUserModelId);
@@ -469,7 +476,7 @@ internal static class RadioDesktop {
     }
 
     static void TrackWatcher(string name, ManualResetEvent stop, Func<GlobalSystemMediaTransportControlsSession,bool> filter,
-                             bool renderCard, string sourceLabel, bool mediaNotices) {
+                             Func<bool> cardWanted, string sourceLabel, bool mediaNotices) {
         bool ytmRs = String.Equals(sourceLabel,"ytm-rs",StringComparison.OrdinalIgnoreCase);
         bool ytm = ytmRs || String.Equals(sourceLabel,"YTMDesktop",StringComparison.OrdinalIgnoreCase);
         var ytTrack = ytm ? new YTTrack() : null;
@@ -496,6 +503,7 @@ internal static class RadioDesktop {
                     (sender,args)=>{Interlocked.Increment(ref currentEvents);Signal(changed);};
                 string lastTitle=null, lastArtist=null;
                 byte[] artwork=null;
+                bool renderedCard=false;
                 bool hadError=false, timedOut=false;
                 string previousInventory=null;
                 int wake;
@@ -513,6 +521,7 @@ internal static class RadioDesktop {
                             int sessions=Interlocked.Exchange(ref sessionEvents,0);
                             int media=Interlocked.Exchange(ref mediaEvents,0);
                             int focus=Interlocked.Exchange(ref currentEvents,0);
+                            bool renderCard=cardWanted(); // can be turned on in the settings window at any time
                             var current=manager.GetCurrentSession();
                             var available=manager.GetSessions();
                             var candidates=available.Where(filter).ToList();
@@ -569,7 +578,7 @@ internal static class RadioDesktop {
                                 if (title==lastTitle && String.IsNullOrWhiteSpace(artist)) artist=lastArtist;
                             }
                             if(renderCard && observed!=null) {
-                                if(title!=lastTitle||artist!=lastArtist||sessions!=0)artwork=ReadThumbnail(thumbnail);
+                                if(title!=lastTitle||artist!=lastArtist||sessions!=0||!renderedCard)artwork=ReadThumbnail(thumbnail);
                                 var timeline=observed.GetTimelineProperties();
                                 var playing=observed.GetPlaybackInfo().PlaybackStatus==GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
                                 double lag=playing?Math.Max(0,(DateTimeOffset.UtcNow-timeline.LastUpdatedTime).TotalMilliseconds):0;
@@ -578,6 +587,7 @@ internal static class RadioDesktop {
                                     Duration=(long)(timeline.EndTime-timeline.StartTime).TotalMilliseconds,Playing=playing,
                                     Cover=artwork,Stamp=GetTickCount64()});
                             } else if(renderCard)Volatile.Write(ref cardState,null);
+                            renderedCard=renderCard && observed!=null;
                             if(title!=lastTitle||artist!=lastArtist) {
                                 Publish(view,title,artist);
                                 Note(String.Format("GSMTC published seq={0} titleBytes={1} artistBytes={2} wake={3} sessionEvents={4} mediaEvents={5} currentEvents={6} app={7} title=<{8}> artist=<{9}>",
@@ -733,10 +743,7 @@ internal static class RadioDesktop {
         StringBuilder value, uint size, string path);
 
     static bool FolderMode(string folder) {
-        var mode = new StringBuilder(32);
-        GetPrivateProfileString("Source", "Mode", "app", mode, (uint)mode.Capacity,
-            Path.Combine(folder, "SpotifyRadio.ini"));
-        return String.Equals(mode.ToString(), "folder", StringComparison.OrdinalIgnoreCase);
+        return SourceMode(folder) == "folder";
     }
 
     // The UI thread: the tray icon and settings window, and the media card and HUD (which stay hidden when off).
@@ -780,12 +787,12 @@ internal static class RadioDesktop {
         try {
             do {
                 if(game.HasExited||lifetime.WaitOne(0))break;
-                string selectedSource=Option(folder,"Source","Mode","app").ToLowerInvariant();
+                string selectedSource=SourceMode(folder);
                 if(selectedSource==running)continue;
                 stopWorkers();
                 if(running!=null)Note("Source switched to "+selectedSource+".");
                 running=selectedSource;
-                bool local=selectedSource=="folder"||selectedSource=="local";
+                bool local=selectedSource=="folder";
                 reportLocal(local);
                 Volatile.Write(ref cardState,null);
                 if(local)continue;
@@ -795,12 +802,12 @@ internal static class RadioDesktop {
                 var workerTransport=transportReady;
                 var filter=SessionFilter(folder);
                 bool ytmDesktopMode=selectedSource=="ytmdesktop";
-                bool ytmRsMode=selectedSource=="ytmrs"||selectedSource=="ytm-rs";
+                bool ytmRsMode=selectedSource=="ytmrs";
                 string label=selectedSource=="external" ?
                     Path.GetFileNameWithoutExtension(Option(folder,"Source","ExecutablePath","")) :
                     ytmDesktopMode ? "YTMDesktop" : ytmRsMode ? "ytm-rs" : "Spotify";
                 bool notices=Option(folder,"UI","MediaNotices","0")=="1";
-                metadata=new Thread(()=>TrackWatcher(name,workerStop,filter,card.Enabled||card.Hud,label,notices));
+                metadata=new Thread(()=>TrackWatcher(name,workerStop,filter,()=>card.Enabled||card.Hud,label,notices));
                 metadata.IsBackground=true;
                 metadata.Start();
                 bool autoPlayOnTune=(ytmDesktopMode && Option(folder,"YTMDesktop","AutoPlayOnTune","0")=="1") ||
@@ -839,6 +846,7 @@ internal static class RadioDesktop {
                                 return 4;
                             }
                             Note("Connected to LARP native radio station.");
+                            LogoPatch.FinishInterrupted(folder,Note);
                             var card=ReadCardSettings(folder);
                             gamePid=pid;
                             var shutdown=new ManualResetEvent(false);

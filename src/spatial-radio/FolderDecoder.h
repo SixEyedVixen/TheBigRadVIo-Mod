@@ -138,8 +138,8 @@ public:
         FILE* file = nullptr;
         if (_wfopen_s(&file, path.c_str(), L"rb") || !file) return nullptr;
         int error = 0;
-        stb_vorbis* vorbis = stb_vorbis_open_file(file, 1, &error, nullptr); // closes the file when freed
-        if (!vorbis) { std::fclose(file); return nullptr; }
+        stb_vorbis* vorbis = stb_vorbis_open_file(file, 1, &error, nullptr); // closes the file, also on failure
+        if (!vorbis) return nullptr;
         auto decoder = std::make_unique<VorbisDecoder>();
         decoder->vorbis = vorbis;
         const stb_vorbis_info info = stb_vorbis_get_info(vorbis);

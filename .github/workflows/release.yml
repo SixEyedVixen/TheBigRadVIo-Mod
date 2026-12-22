@@ -21,6 +21,20 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Check that the tag matches the built-in version
+        shell: pwsh
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { "$env:INPUT_TAG".Trim() }
+          if (!$tag) { return }
+          $source = Get-Content -LiteralPath "src/common/Brand.cs" -Raw
+          if ($source -notmatch 'const string Version = "([^"]+)"') { throw 'Brand.Version was not found.' }
+          if ($tag -cne "v$($Matches[1])") {
+            throw "The tag is $tag but src/common/Brand.cs says $($Matches[1]). Update Brand.Version first."
+          }
+
       - name: Download and verify pinned Node.js runtime
         shell: pwsh
         run: |
@@ -146,6 +160,7 @@ jobs:
             "- Compatible with upstream VODKA, the custom VODKA gyro-weather fork, **Larp More Better (``v0.6.3``)**, and **Tequila (``main``)** on build ``1.0.2.1``"
             "- **New in 2.1.0-ytmrs.2:** ``SpotifyRadioSetup.exe`` and ``Install.mjs`` now recognize ``tequila.exe`` alongside ``larp.exe``, ``vodka.exe``, and ``game_scarlett_master.exe`` (and block installs while ``tequila`` / ``tequila-launcher`` is running). See README for LMB/Tequila ViceHook load-order notes."
             "- **New in 2.1.0-ytmrs.3 (hotfix):** Fixes a ``GET_CLOSEST_VEHICLE`` null-dereference crash/deadlock on build ``1.0.2.1`` when ``NpcRadio=1`` is enabled (signature-verified null guards at ``0x4AAD51E`` and ``0x4BEBB60``) and stops ``LB + RT`` / ``LB + LT`` weapon-slot switching from seeking music on the shared quick-select wheel (``0x2c790e9c``)."
+            "- **New in 2.1.0-ytmrs.4:** Change the volume of the game's own stations from the radio wheel (hold D-Pad Left / ``Q``, then ``Y`` / ``B`` or Up / Down). Fixes players left at 0.1 % volume, handling of damaged ``.ogg`` files, custom logos on VISE and shared game folders, traffic radio near a parked car, non-English folder names in the settings window, and the version shown by the update check"
             ""
             "See [docs/ytm-rs-integration.md](https://github.com/SixEyedVixen/TheBigRadVIo-Mod/blob/$($env:TAG)/docs/ytm-rs-integration.md) and [CHANGELOG.md](https://github.com/SixEyedVixen/TheBigRadVIo-Mod/blob/$($env:TAG)/CHANGELOG.md) for details."
             ""

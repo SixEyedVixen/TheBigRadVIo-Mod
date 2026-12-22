@@ -10,6 +10,7 @@
 *.bak
 SpotifyRadio-install.json
 SpotifyAudioRouteRecovery.ini
+SpotifyMixerRecovery.ini
 game-dir.txt
 
 /installer/dist/

@@ -223,7 +223,7 @@ static void verifyPlaylist(const std::wstring& root) {
     player.configure(root + L"\\empty", false, true, false);
     assert(until([&] { return player.trackCount() == 0 && name(player).empty(); }));
     player.configure(root + L"\\bad", false, true, false);
-    assert(until([&] { return player.trackCount() == 1 && !player.playing() && name(player).empty(); }));
+    assert(until([&] { return player.trackCount() == 2 && !player.playing() && name(player).empty(); }));
     assert(player.read(input.data(), 882) == 0);
     std::set<std::string> shuffled;
     for (unsigned run = 0; run < 20 && shuffled.size() < 2; ++run) {

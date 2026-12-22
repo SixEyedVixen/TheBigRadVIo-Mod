@@ -43,7 +43,7 @@ struct RadioVolumeSetting {
 private:
     const wchar_t* section() const { return ytmRs ? L"YTMRs" : percent ? L"YTMDesktop" : L"Spatial"; }
     const wchar_t* key() const { return percent ? L"MasterVolume" : L"RadioVolume"; }
-    float limit() const { return percent ? 2.0f : 1.0f; }
+    static float limit() { return 2.0f; }
     bool percent;
     bool ytmRs;
 };

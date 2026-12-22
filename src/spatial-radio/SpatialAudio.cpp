@@ -683,6 +683,19 @@ float mixerLevel(const wchar_t* ini) {
     return std::clamp(static_cast<float>(_wtof(text)), 0.01f, 5.0f) / 100.0f; // percent in the INI
 }
 
+// The device chosen with OutputEndpointId, as in the muted-output mode. Empty for the default Windows output.
+std::wstring outputEndpoint(IMMDeviceEnumerator& devices, const AudioSource& source, const wchar_t* ini) {
+    wchar_t id[512]{};
+    GetPrivateProfileStringW(playerSection(source.mode), L"OutputEndpointId", L"", id, ARRAYSIZE(id), ini);
+    if (!*id) return {};
+    ComPtr<IMMDevice> device;
+    DWORD state = 0;
+    if (SUCCEEDED(devices.GetDevice(id, &device)) && SUCCEEDED(device->GetState(&state)) && state == DEVICE_STATE_ACTIVE)
+        return id;
+    std::printf("[mixer] OutputEndpointId is not an active output; using the default Windows output.\n");
+    return {};
+}
+
 int runMixerCapture(const AudioSource& source, const wchar_t* ini, SpatialBridge& spatial, const RadioLifetime& session,
                     const std::atomic<float>& volume, int& previousStatus) {
     ComPtr<IMMDeviceEnumerator> devices;
@@ -696,11 +709,13 @@ int runMixerCapture(const AudioSource& source, const wchar_t* ini, SpatialBridge
     }
     previousStatus = 0;
     MixerDuck duck(ini, source, mixerLevel(ini));
-    std::atomic<float> compensation{duck.apply(*devices.Get(), target)};
+    std::atomic<float> compensation{duck.apply(*devices.Get())};
     ComPtr<IXAudio2> audio;
     IXAudio2MasteringVoice* master = nullptr;
     HRESULT status = XAudio2Create(&audio);
-    if (SUCCEEDED(status)) status = audio->CreateMasteringVoice(&master, 2, 44100);
+    const auto output = outputEndpoint(*devices.Get(), source, ini);
+    if (SUCCEEDED(status))
+        status = audio->CreateMasteringVoice(&master, 2, 44100, 0, output.empty() ? nullptr : output.c_str());
     if (FAILED(status)) {
         std::printf("Could not open the main Windows output for XAudio2 (%08lx).\n", status);
         return 4;
@@ -712,12 +727,8 @@ int runMixerCapture(const AudioSource& source, const wchar_t* ini, SpatialBridge
     unsigned captured = 0, submitted = 0;
     if (SUCCEEDED(status)) {
         ComPtr<IAudioClient> capture;
-        HANDLE samplesReady = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-        status = openProcessCapture(target, capture);
-        if (SUCCEEDED(status))
-            status = capture->Initialize(AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_LOOPBACK |
-                (samplesReady ? AUDCLNT_STREAMFLAGS_EVENTCALLBACK : 0), samplesReady ? 0 : 2000000, 0, &floatFormat, nullptr);
-        if (SUCCEEDED(status) && samplesReady) status = capture->SetEventHandle(samplesReady);
+        HANDLE samplesReady = nullptr;
+        status = configureSpotifyCapture(target, floatFormat, capture, samplesReady);
         ComPtr<IAudioCaptureClient> reader;
         if (SUCCEEDED(status)) status = capture->GetService(IID_PPV_ARGS(&reader));
         if (SUCCEEDED(status)) status = capture->Start();
@@ -748,7 +759,7 @@ int runMixerCapture(const AudioSource& source, const wchar_t* ini, SpatialBridge
                                                 IID_PPV_ARGS(&checkDevices)))) valid = false;
                     // New sessions of the player (a new tab, a restarted renderer) are lowered too.
                     else while (WaitForSingleObject(stopCheck, 1000) == WAIT_TIMEOUT)
-                        compensation.store(duck.apply(*checkDevices.Get(), target), std::memory_order_relaxed);
+                        compensation.store(duck.apply(*checkDevices.Get()), std::memory_order_relaxed);
                 }
                 CoUninitialize();
             });
@@ -1265,6 +1276,22 @@ int main(int argc, char** argv) {
         RoUninitialize();
         return repaired ? 0 : 35;
     }
+    if (argc == 3 && std::string_view(argv[1]) == "--restore-player-volume") {
+        // Setup runs this before it removes or moves the helper. 0 = nothing left to restore, 3 = open the player first.
+        int count = 0;
+        LPWSTR* const wide = CommandLineToArgvW(GetCommandLineW(), &count);
+        const std::wstring mods = wide && count == 3 ? wide[2] : L"";
+        if (wide) LocalFree(wide);
+        if (mods.empty() || FAILED(RoInitialize(RO_INIT_MULTITHREADED))) return 2;
+        int result = 2;
+        {
+            ComPtr<IMMDeviceEnumerator> devices;
+            if (SUCCEEDED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&devices))))
+                result = MixerDuck::recover(*devices.Get(), (mods + L"\\SpotifyRadio.ini").c_str()) ? 3 : 0;
+        }
+        RoUninitialize();
+        return result;
+    }
     const auto logPath = directory + L"SpotifySpatialAudio.log";
     FILE* output = nullptr;
     if (_wfreopen_s(&output, logPath.c_str(), L"w", stdout)) return 1;
@@ -1331,12 +1358,13 @@ int main(int argc, char** argv) {
         return 3;
     }
     ControlLink control(pid);
-    {
-        // Player levels a crashed helper left lowered in the Volume Mixer.
+    // Player levels left lowered in the Volume Mixer by a crash, or by a player that closed before its level was restored.
+    const auto recoverLevels = [&] {
         ComPtr<IMMDeviceEnumerator> devices;
         if (SUCCEEDED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&devices))))
-            MixerDuck(ini.c_str(), AudioSource{}, 0.001f).recover(*devices.Get());
-    }
+            MixerDuck::recover(*devices.Get(), ini.c_str());
+    };
+    recoverLevels();
     // A source switch (the plugin writes [Source] Mode) ends the current session and starts the next one.
     const HANDLE switched = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     std::atomic<LONG> runningSource{-2};
@@ -1433,6 +1461,7 @@ int main(int argc, char** argv) {
         runningSource = -2;
         volumeMode = -1;
         if (auto* bridge = control.get()) InterlockedExchange(&bridge->source, -1);
+        recoverLevels(); // the player may have been opened again since
         if (game.alive()) std::printf("[source] Switching source.\n");
     }
     if (watcher.joinable()) watcher.join();

@@ -38,6 +38,7 @@ try {
     Write-SilentWav (Join-Path $fixture 'silent/01-silent.wav') $TransportTrackMs
     [IO.File]::WriteAllBytes((Join-Path $fixture 'mixed/01-damaged.wav'), [byte[]](1,2,3))
     [IO.File]::WriteAllBytes((Join-Path $fixture 'bad/01-damaged.wav'), [byte[]](1,2,3))
+    [IO.File]::WriteAllBytes((Join-Path $fixture 'bad/02-damaged.ogg'), [byte[]](79,103,103,83,0,1,2,3))
     $folderPath = Join-Path $fixture 'silent'
     [IO.File]::WriteAllText((Join-Path $fixture 'SpotifyRadio.ini'),
         "[Source]`r`nMode=folder`r`nFolder=$folderPath`r`n", [Text.Encoding]::Unicode)

@@ -450,6 +450,70 @@ async function sourceArtwork(fixture) {
     console.log('Source artwork passed: three textures, recovered ownership and consent, shared protection, foreign edits, update, interrupted recovery and exact restoration.');
 }
 
+// logo.png is applied by the metadata helper, which updates the shared record and its own runner's manifest only.
+async function customLogo(fixture) {
+    const options = await settings(fixture);
+    const first = () => installationLayout(fixture.vice), second = () => installationLayout(fixture.vise);
+    const name = resourceNames[1];
+    const texture = path.join(fixture.game, name);
+    const ownerFile = path.join(fixture.game, 'SpotifyRadio-game.json');
+    const pending = path.join(fixture.game, 'SpotifyRadio-logo-pending.json');
+    const recorded = () => JSON.parse(fs.readFileSync(ownerFile, 'utf8')).patched[name];
+    await runSetup('install', first(), fixture.game, options);
+    await runSetup('install', second(), fixture.game, options);
+    const interrupt = async bytes => {
+        const before = await digest(texture);
+        fs.writeFileSync(texture, bytes);
+        const after = await digest(texture);
+        fs.writeFileSync(pending, JSON.stringify({before, after}));
+        return after;
+    };
+    // Interrupted after the archive was replaced: setup completes the record, and the other runner is not blocked.
+    const after = await interrupt('custom logo');
+    await runSetup('update', second(), fixture.game, options);
+    assert(!fs.existsSync(pending));
+    assert.equal(recorded(), after);
+    assert.equal(second().manifest.patched[name], after);
+    assert.notEqual(first().manifest.patched[name], after);
+    await runSetup('update', first(), fixture.game, options);
+    assert.equal(first().manifest.patched[name], after);
+    // A note that does not describe the archive changes nothing.
+    fs.writeFileSync(texture, 'foreign edit');
+    fs.writeFileSync(pending, JSON.stringify({before: after, after: '0'.repeat(64)}));
+    await assert.rejects(runSetup('uninstall', first(), fixture.game, options), /changed after installation/);
+    assert.equal(recorded(), after);
+    fs.writeFileSync(texture, 'custom logo');
+    await runSetup('uninstall', second(), fixture.game, options);
+    await interrupt('second logo');
+    await runSetup('uninstall', first(), fixture.game, options);
+    for (const [filename, sha] of options.resourceList) assert.equal(await digest(path.join(fixture.game, filename)), sha);
+}
+
+async function playerVolume(fixture) {
+    const options = await settings(fixture);
+    const runner = () => installationLayout(fixture.vice);
+    const oldMods = path.join(fixture.vice, 'mods');
+    const journal = path.join(oldMods, 'SpotifyMixerRecovery.ini');
+    const calls = [];
+    const helper = restored => (file, mods) => {
+        calls.push([path.basename(file), mods]);
+        if (restored) fs.unlinkSync(path.join(mods, 'SpotifyMixerRecovery.ini'));
+    };
+    await runSetup('install', runner(), fixture.game, options);
+    fs.writeFileSync(journal, '[Lowered]\r\nCount=1\r\n');
+    await runSetup('update', runner(), fixture.game, {...options, runHelper: helper(false)});
+    assert.equal(calls.length, 0); // the same helper keeps the journal
+    addVise(fixture.vice);
+    for (const [action, extra] of [['uninstall', {}], ['update', {requestedLoader: 'vise'}]])
+        await assert.rejects(runSetup(action, runner(), fixture.game, {...options, ...extra, runHelper: helper(false)}), /turned down/);
+    assert(existsMod(runner(), 'zSpotifyRadioTrial.dll'));
+    await runSetup('update', runner(), fixture.game, {...options, requestedLoader: 'vise', runHelper: helper(true)});
+    assert(!fs.existsSync(journal));
+    assert.deepEqual(calls.at(-1), ['SpotifySpatialAudio.exe', oldMods]);
+    await runSetup('uninstall', runner(), fixture.game, {...options, runHelper: helper(true)});
+    assert.equal(calls.length, 3);
+}
+
 async function recoverySecurity(fixture) {
     const layout = installationLayout(fixture.vice);
     const transaction = new SetupTransaction(layout.root, null);
@@ -598,6 +662,9 @@ else {
         await missingOwnership(await create(path.join(root, 'missing-shared-manifest')), true);
         await missingOwnership(await create(path.join(root, 'missing-shared-owner')), false);
         await missingBackup(await create(path.join(root, 'missing-original-backup')));
+        await customLogo(await create(path.join(root, 'custom-logo')));
+        await playerVolume(await create(path.join(root, 'player-volume')));
+        console.log('Custom logo and player volume passed: interrupted change, stale runner record, foreign edits, uninstall and migration.');
         const music = await create(path.join(root, 'music-selection'));
         addVise(music.vice);
         const musicDir = path.join(root, 'Música de prueba');

@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.1.0-ytmrs.4
+
+- **Radio volume for the game's own stations.** On the open radio wheel, hold **D-Pad Left** or **Q** and press **Y / B** or **Up / Down** to move the game's media volume in steps of 10 %. A small strip shows the level (`[Card] Hud`). On Spotify Radio the arrow keys change that source's own volume. Works with ViceHook and VISE; `[RadioVolume]` turns it off or changes the buttons. Based on RadioVolume by LoronsoDev, with offsets from SpurgtFuglen (both MIT).
+- Fix a player staying at 0.1 % in the Windows Volume Mixer when it closed before its level was restored. The level stays in `SpotifyMixerRecovery.ini` until that player is seen again, and setup restores it before uninstalling or changing the loader.
+- Fix near-silent playback in Volume Mixer mode when the player uses more than one audio process. That mode now also honours `OutputEndpointId` and falls back to polling when event-driven capture is unavailable.
+- Close `.ogg` files that are not valid Vorbis only once, instead of twice.
+- Fix custom logos: they now work with VISE and `bin/mods` installs, return after setup changes the artwork, survive an interrupted change, and no longer block setup for other runners that share the game folder.
+- Traffic radio is no longer muted by the last car's switched-off radio.
+- The settings window keeps folder and station names in any language, notification switches and the media card apply while playing, and Spotify and local music go up to 200 %.
+- `Mode=local` and `Mode=youtube-music-desktop` work in every part of the mod.
+- The update notice shows in game without `StationNotifications=1`. The built-in version is correct again, and the release workflow stops when it differs from the tag.
+
 ## 2.1.0-ytmrs.3
 
 - Fix a `GET_CLOSEST_VEHICLE` (`0xC9BAE7E4AD0BA2FC`) crash and deadlock on build `1.0.2.1` (`1794606036`) when traffic radio (`NpcRadio=1`) is enabled. Install two signature-verified null-guard relays inside the native (`0x4AAD51E` after `0x4EB3780`, and `0x4BEBB60` after `0x4DA10F0`) so invalid/streaming vehicles or occupants are skipped cleanly instead of faulting while holding `nativeLock` (`0xAAD44E0`). If the signatures do not match another build, traffic radio disables calling the unguarded native.

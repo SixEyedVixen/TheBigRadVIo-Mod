@@ -41,6 +41,9 @@ internal sealed class MediaCard : Form {
     int hudSerial=-1;
     ulong hudUntil;
     string hudLine;
+    int stockLevel=-1; // the game's own radio volume while its strip shows, else -1
+    ulong stockUntil;
+    int stockSerial=-1;
     readonly System.Windows.Forms.Timer timer;
     readonly Font titleFont=new Font("Segoe UI",12,FontStyle.Bold,GraphicsUnit.Pixel);
     readonly Font bodyFont=new Font("Segoe UI",10,GraphicsUnit.Pixel);
@@ -144,6 +147,7 @@ internal sealed class MediaCard : Form {
         var foreground=GetForegroundWindow();
         uint owner;
         GetWindowThreadProcessId(foreground,out owner);
+        if(ShowStockVolume(foreground,owner==(uint)game.Id,now))return;
         if(owner!=(uint)game.Id || radio.ReadInt32(420)!=1 || tick==0 || tick>now || now-tick>500) {
             selected=false;
             if(Visible)Hide();
@@ -170,13 +174,7 @@ internal sealed class MediaCard : Form {
         Rect client;
         var origin=new PointNative();
         if(!GetClientRect(foreground,out client)||!ClientToScreen(foreground,ref origin)) { Hide(); return; }
-        int width=client.Right-client.Left,height=client.Bottom-client.Top;
-        if(width<320||height<220) { Hide(); return; }
-        int cardWidth=Math.Min(width/2,Math.Max(160,width*settings.Scale/100));
-        int cardHeight=Math.Min(height/4,Math.Max(66,cardWidth*35/100));
-        var bounds=new Rectangle(origin.X+(width-cardWidth)*settings.X/100,
-            origin.Y+(height-cardHeight)*settings.Y/100,cardWidth,cardHeight);
-        if(bounds!=Bounds)Bounds=bounds;
+        if(!Place(client,origin)) { Hide(); return; }
         if(!Object.ReferenceEquals(coverBytes,state.Cover)) {
             if(cover!=null)cover.Dispose();
             cover=null;
@@ -194,8 +192,54 @@ internal sealed class MediaCard : Form {
         Invalidate();
     }
 
+    // Puts the card at its configured place in the game window; false when the window is too small for it.
+    bool Place(Rect client,PointNative origin) {
+        int width=client.Right-client.Left,height=client.Bottom-client.Top;
+        if(width<320||height<220)return false;
+        int cardWidth=Math.Min(width/2,Math.Max(160,width*settings.Scale/100));
+        int cardHeight=Math.Min(height/4,Math.Max(66,cardWidth*35/100));
+        var bounds=new Rectangle(origin.X+(width-cardWidth)*settings.X/100,
+            origin.Y+(height-cardHeight)*settings.Y/100,cardWidth,cardHeight);
+        if(bounds!=Bounds)Bounds=bounds;
+        return true;
+    }
+
+    // The volume of the game's own stations, changed from the radio wheel (StockRadioVolume.h). It shows in place of
+    // the card, which belongs to Spotify Radio. True while it is on screen.
+    bool ShowStockVolume(IntPtr window,bool focused,ulong now) {
+        var link=settings.Hud?control():null;
+        if(link==null) { stockLevel=-1; return false; }
+        int serial=link.Read(ControlLink.HudSerial);
+        if(stockSerial>=0 && serial!=stockSerial) {
+            bool stock=link.Read(ControlLink.LastAction)==ControlLink.ActionStockVolume;
+            stockUntil=stock ? now+2500 : 0;
+            if(stock)hudSerial=serial; // not an action of Spotify Radio
+        }
+        stockSerial=serial;
+        Rect client;
+        var origin=new PointNative();
+        if(!focused || now>=stockUntil || !GetClientRect(window,out client) || !ClientToScreen(window,ref origin) ||
+           !Place(client,origin)) { stockLevel=-1; return false; }
+        stockLevel=Math.Max(0,Math.Min(10,link.Read(ControlLink.StockVolume)));
+        if(!Visible)Show();
+        Invalidate();
+        return true;
+    }
+
+    void PaintStockVolume(Graphics graphics) {
+        graphics.ScaleTransform(ClientSize.Width/290f,ClientSize.Height/100f);
+        using(var panel=new SolidBrush(Brand.Surface))
+        using(var accent=new SolidBrush(Brand.Turquoise)) {
+            graphics.DrawString("Radio volume",titleFont,Brushes.White,new RectangleF(16,22,170,22),clipped);
+            graphics.DrawString(stockLevel*10+"%",titleFont,accent,new RectangleF(228,22,56,22),clipped);
+            graphics.FillRectangle(panel,16,56,258,8);
+            graphics.FillRectangle(accent,16,56,25.8f*stockLevel,8);
+        }
+    }
+
     protected override void OnPaint(PaintEventArgs e) {
         base.OnPaint(e);
+        if(stockLevel>=0) { PaintStockVolume(e.Graphics); return; }
         if(state==null)return;
         e.Graphics.ScaleTransform(ClientSize.Width/290f,ClientSize.Height/100f);
         using(var panel=new SolidBrush(Brand.Surface))

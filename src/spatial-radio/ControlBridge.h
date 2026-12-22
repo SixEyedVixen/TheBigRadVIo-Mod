@@ -25,7 +25,7 @@ constexpr LONG kShuffleToggle = 2;
 // ControlBridge::lastAction, shown by the HUD.
 enum Action : LONG {
     None = 0, Next, Previous, PlayPause, VolumeUp, VolumeDown, SeekForward, SeekBack,
-    Repeat, Shuffle, SourceSwitch,
+    Repeat, Shuffle, SourceSwitch, StockVolume,
 };
 
 struct ControlBridge {
@@ -35,7 +35,8 @@ struct ControlBridge {
     volatile LONG commands;
     volatile LONG volumeSteps;   // +1 = louder by one step, -1 = quieter
     volatile LONG seekSeconds;   // signed, local music only
-    volatile LONG reserved0;
+    // plugin -> HUD
+    volatile LONG stockVolume;   // the game's own radio volume, 0 to 10, behind Action StockVolume
     // audio helper -> plugin and HUD
     volatile LONG sources;       // bit per Source that can be selected now
     volatile LONG source;        // Source being played, -1 while switching

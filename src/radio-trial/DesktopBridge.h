@@ -67,7 +67,7 @@ struct NotificationSettings {
         const bool card = GetPrivateProfileIntW(L"Card", L"Enabled", 0, file.c_str()) == 1;
         wchar_t mode[32]{};
         GetPrivateProfileStringW(L"Source", L"Mode", L"app", mode, ARRAYSIZE(mode), file.c_str());
-        const bool ytmDesktop = !_wcsicmp(mode, L"ytmdesktop");
+        const bool ytmDesktop = !_wcsicmp(mode, L"ytmdesktop") || !_wcsicmp(mode, L"youtube-music-desktop");
         const bool ytmRs = !_wcsicmp(mode, L"ytmrs") || !_wcsicmp(mode, L"ytm-rs");
         const bool ytmPopups = (ytmDesktop && GetPrivateProfileIntW(L"YTMDesktop", L"Popups", 0, file.c_str()) == 1) ||
             (ytmRs && GetPrivateProfileIntW(L"YTMRs", L"Popups", 0, file.c_str()) == 1);

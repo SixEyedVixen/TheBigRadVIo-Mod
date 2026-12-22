@@ -24,7 +24,7 @@ using Microsoft.Win32;
 sealed class Engine : IDisposable
 {
     static readonly string[] Payload = {
-        "node.exe", "NODE-LICENSE.txt", "VISE-LICENSE.txt", "engine/Install.mjs", "engine/LICENSE", "engine/README.txt",
+        "node.exe", "NODE-LICENSE.txt", "VISE-LICENSE.txt", "RadioVolume-LICENSE.txt", "engine/Install.mjs", "engine/LICENSE", "engine/README.txt",
         "engine/audio-check.exe", "engine/audio-setup.mjs",
         "engine/assets/SpotifyRadio.rgb", "engine/assets/YTMusicRadio.rgb", "engine/assets/LocalMusicRadio.rgb",
         "engine/mods/SpotifyRadio.ini",
@@ -106,7 +106,7 @@ sealed class Engine : IDisposable
         using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("SpotifyRadio.Payload"))
         using (var zip = new ZipArchive(stream, ZipArchiveMode.Read)) {
             var text = new StringBuilder();
-            foreach (string name in new[]{"engine/LICENSE", "NODE-LICENSE.txt", "VISE-LICENSE.txt"}) {
+            foreach (string name in new[]{"engine/LICENSE", "NODE-LICENSE.txt", "VISE-LICENSE.txt", "RadioVolume-LICENSE.txt"}) {
                 var entry = zip.GetEntry(name) ?? zip.GetEntry(name.Replace('/', '\\'));
                 using (var reader = new StreamReader(entry.Open(), Encoding.UTF8))
                     text.AppendLine(name).AppendLine().AppendLine(reader.ReadToEnd()).AppendLine();

@@ -39,6 +39,7 @@ RADIO_IMPORT void showNotification(const char*);
 #include "PersonalRadioInput.h"
 #include "../spatial-radio/ControlBridge.h"
 #include "RadioControls.h"
+#include "StockRadioVolume.h"
 #include "WorldRadio.h"
 namespace {
 std::atomic<bool> radioStopping{false};
@@ -526,7 +527,7 @@ void trial() {
     auto* bridge = startDesktop();
     metadata_preview::desktop.store(bridge, std::memory_order_release);
     if (!bridge) logLine("[RadioTrial] Spotify desktop audio is unavailable.");
-    const auto notifications = NotificationSettings::load();
+    auto notifications = NotificationSettings::load();
     const bool entryDiagnostics = GetPrivateProfileIntW(L"Diagnostics", L"RadioEntry", 0, settingsFile.c_str()) == 1;
     const bool controlsEnabled = GetPrivateProfileIntW(L"Controls", L"Enabled", 1, settingsFile.c_str()) == 1;
     const bool personalEnabled = GetPrivateProfileIntW(L"PersonalRadio", L"Enabled", 1, settingsFile.c_str()) == 1;
@@ -535,6 +536,11 @@ void trial() {
     if (controlsEnabled && !canReadRadioSelector) logLine("[RadioTrial] Native radio selector unavailable; direct track controls disabled.");
     radio_controls::Controls controls(settingsFile);
     radio_pad::Pad pad;
+    stock_radio::Volume stockVolume;
+    bool stockVolumeReported = false;
+    // The original mod does the same job; two of them would count every press twice.
+    const bool stockVolumeElsewhere = GetModuleHandleW(L"RadioVolume.asi") != nullptr;
+    if (stockVolumeElsewhere) logLine("[RadioVolume] RadioVolume.asi is loaded; the built-in radio volume is off.");
     const DWORD pid = GetCurrentProcessId();
     const auto pidText = std::to_wstring(pid);
     bool folderSource = sourceMode == AudioSource::Mode::Folder;
@@ -553,7 +559,9 @@ void trial() {
         : "[RadioWorld] GET_CLOSEST_VEHICLE null guard unavailable; traffic radio disabled.");
     const auto readLiveSettings = [&] {
         const wchar_t* ini = settingsFile.c_str();
+        notifications = NotificationSettings::load();
         controls.load(ini);
+        stockVolume.load(ini);
         radioRange = spotify_radio::SpatialSettings::load(radioModule).range;
         seekSeconds = static_cast<LONG>(std::clamp<UINT>(GetPrivateProfileIntW(L"Controls", L"SeekSeconds", 10, ini), 1, 120));
         // [Vehicle]: tune on entry, outside playback after leaving, traffic on the station.
@@ -750,7 +758,13 @@ void trial() {
             }
             const auto own = lastVehicle;
             const auto heard = traffic.update(ped, own, spotifyKey, radioRange, now, readCamera);
-            if (!(seated && selected)) gain = {(std::max)(gain.left, heard.left), (std::max)(gain.right, heard.right)};
+            if (!(seated && selected)) {
+                gain = {(std::max)(gain.left, heard.left), (std::max)(gain.right, heard.right)};
+                if (!seated && (heard.left > 0 || heard.right > 0)) {
+                    receiverOff = false; // The last vehicle cannot mute a car driving past.
+                    powerSuppressed = false;
+                }
+            }
         }
 
         const bool paused = spatialPaused(*spatial);
@@ -894,7 +908,7 @@ void trial() {
             logLine("[RadioTrial] Left spotify_radio.");
         }
         wasSelected = selected;
-        if (control && notifications.station) {
+        if (control) { // [Updates] Check decides whether the metadata helper ever reports one
             const LONG update = InterlockedCompareExchange(&control->updateSerial, 0, 0);
             if (update && update != seenUpdate && gameplay) {
                 seenUpdate = update;
@@ -917,8 +931,27 @@ void trial() {
             context.listening = listening && gameplay && !spatialPaused(*spatial);
             // The second tap of a double-tapped exit can land just after the game has taken the player out of the seat.
             context.seated = gameplay && (seated || (leftSeatAt && sampleAt - leftSeatAt <= 600));
-            const auto pressed = controlsEnabled ? controls.poll(context, pad.read(sampleAt).buttons, sampleAt) : 0u;
-            if (pressed & radio_controls::ExitTap) {
+            const auto buttons = controlsEnabled ? pad.read(sampleAt).buttons : 0u;
+            const auto pressed = controlsEnabled ? controls.poll(context, buttons, sampleAt) : 0u;
+            // The same wheel buttons on any other station change the game's own radio volume.
+            stock_radio::Result stock;
+            if (controlsEnabled && !stockVolumeElsewhere && seated) {
+                const bool ownStation = call(indexNative) == spotifyIndex;
+                stock = stockVolume.poll(base, {context.focused && !spatialPaused(*spatial), ownStation, buttons}, sampleAt);
+                if (stock.step && control) {
+                    if (ownStation) {
+                        if (open) InterlockedExchangeAdd(&control->volumeSteps, stock.step);
+                    } else {
+                        InterlockedExchange(&control->stockVolume, stock.level);
+                        radio_control::announce(*control, radio_control::StockVolume);
+                    }
+                }
+                if (stockVolume.failed() && !stockVolumeReported) {
+                    stockVolumeReported = true;
+                    logLine("[RadioVolume] Unexpected game values; the game's radio volume control is off for this session.");
+                }
+            }
+            if ((pressed & radio_controls::ExitTap) && !stock.held) { // Y raises the volume on the open wheel
                 if (exitTapAt && sampleAt - exitTapAt <= 550) {
                     keepOutside = true;
                     outsideMuted = false;
@@ -960,7 +993,7 @@ void trial() {
             const auto sampledAt = GetTickCount64();
             if (sampledAt >= nextUpdate) break;
             const auto remaining = static_cast<DWORD>(nextUpdate - sampledAt);
-            scriptWait(open ? (std::min)(remaining, folder_radio::selectorInputInterval) : remaining);
+            scriptWait(open || stock.held ? (std::min)(remaining, folder_radio::selectorInputInterval) : remaining);
         } while (!radioStopping.load() && GetTickCount64() < nextUpdate);
     }
     if (trackReady) CloseHandle(trackReady);

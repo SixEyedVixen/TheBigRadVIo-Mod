@@ -59,6 +59,34 @@ internal sealed class SettingsTray : IDisposable {
     }
 }
 
+// The Win32 profile functions store text in the PC's ANSI code page unless the file starts with a UTF-16 mark, which
+// turns other characters in folder and station names into "?". Install.mjs converts the file the same way.
+internal static class IniEncoding {
+    [DllImport("kernel32.dll",CharSet=CharSet.Unicode)]
+    static extern bool WritePrivateProfileString(string section,string key,string value,string path);
+
+    internal static bool EnsureUnicode(string ini) {
+        var writing=ini+".writing";
+        try {
+            WritePrivateProfileString(null,null,null,ini); // finish cached writes before reading the file
+            if(!File.Exists(ini)) { File.WriteAllBytes(ini,Encoding.Unicode.GetPreamble()); return true; }
+            var bytes=File.ReadAllBytes(ini);
+            if(bytes.Length>=2 && bytes[0]==0xff && bytes[1]==0xfe)return true;
+            string text;
+            if(bytes.Length>=2 && bytes[0]==0xfe && bytes[1]==0xff)text=Encoding.BigEndianUnicode.GetString(bytes,2,bytes.Length-2);
+            else {
+                int skip=bytes.Length>=3 && bytes[0]==0xef && bytes[1]==0xbb && bytes[2]==0xbf ? 3 : 0;
+                try { text=new UTF8Encoding(false,true).GetString(bytes,skip,bytes.Length-skip); }
+                catch(DecoderFallbackException) { text=Encoding.Default.GetString(bytes); }
+            }
+            File.WriteAllText(writing,text,Encoding.Unicode); // little endian, with its mark
+            File.Replace(writing,ini,null);
+            return true;
+        } catch(IOException) { return false; }
+          catch(UnauthorizedAccessException) { return false; }
+    }
+}
+
 internal sealed class SettingsWindow : Form {
     [DllImport("kernel32.dll",CharSet=CharSet.Unicode)]
     static extern bool WritePrivateProfileString(string section,string key,string value,string path);
@@ -138,6 +166,8 @@ internal sealed class SettingsWindow : Form {
             values:new[]{"Standard","Classic","Custom"},names:new[]{"Standard","Classic (B / X skip)","Custom (SpotifyRadio.ini)"},
             note:"Standard: RB/LB skip, L3 play/pause (hold: repeat), Y/B volume, RT/LT seek, R3 shuffle, X source.");
         Add("Controls","Controls with the wheel closed (View + button)","Controls","AnytimeChords","0",Kind.Flag);
+        Add("Controls","Radio volume for the game's own stations","RadioVolume","Enabled","1",Kind.Flag,
+            note:"On the open wheel: Y / B, or Up / Down while holding Q.");
         Add("Controls","Seek step (seconds)","Controls","SeekSeconds","10",Kind.Whole,1,120);
 
         Add("Vehicle","Tune to the station when getting in","Vehicle","AutoTune","1",Kind.Flag);
@@ -289,6 +319,7 @@ internal sealed class SettingsWindow : Form {
             var box=(ComboBox)field.Editor;
             int index=Array.FindIndex(field.Values,v=>String.Equals(v,value,StringComparison.OrdinalIgnoreCase));
             if(index<0 && field.Key=="Mode" && String.Equals(value,"ytm-rs",StringComparison.OrdinalIgnoreCase))index=1;
+            if(index<0 && field.Key=="Mode" && String.Equals(value,"youtube-music-desktop",StringComparison.OrdinalIgnoreCase))index=2;
             if(index<0 && field.Key=="Mode" && String.Equals(value,"local",StringComparison.OrdinalIgnoreCase))index=3;
             if(index<0)index=Array.FindIndex(field.Values,v=>v==field.Fallback);
             box.SelectedIndex=Math.Max(0,index);
@@ -310,7 +341,8 @@ internal sealed class SettingsWindow : Form {
             var chosen=new HashSet<string>(value.Split(',').Select(v=>v.Trim().ToLowerInvariant()));
             var boxes=((FlowLayoutPanel)field.Editor).Controls.OfType<CheckBox>().ToArray();
             for(int i=0;i<boxes.Length;++i)boxes[i].Checked=chosen.Contains(field.Values[i]) ||
-                (field.Values[i]=="ytmrs" && chosen.Contains("ytm-rs")) || (field.Values[i]=="folder" && chosen.Contains("local"));
+                (field.Values[i]=="ytmrs" && chosen.Contains("ytm-rs")) || (field.Values[i]=="ytmdesktop" && chosen.Contains("youtube-music-desktop")) ||
+                (field.Values[i]=="app" && chosen.Contains("spotify")) || (field.Values[i]=="folder" && chosen.Contains("local"));
             break;
         }
         case Kind.Folder:
@@ -364,7 +396,7 @@ internal sealed class SettingsWindow : Form {
         foreach(var field in fields.OrderBy(f=>f.Key=="Mode" ? 1 : 0)) {
             var value=Value(field);
             if(String.Equals(value,field.Loaded,StringComparison.Ordinal))continue;
-            if(!WritePrivateProfileString(field.Section,field.Key,value,ini)) {
+            if(changed==0 && !IniEncoding.EnsureUnicode(ini) || !WritePrivateProfileString(field.Section,field.Key,value,ini)) {
                 status.Text="Could not write SpotifyRadio.ini.";
                 return false;
             }

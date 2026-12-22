@@ -15,10 +15,10 @@ using System.Threading;
 
 // "Local\SpotifyRadio-Control-<pid>", created by the plugin. Layout: src/spatial-radio/ControlBridge.h.
 internal sealed unsafe class ControlLink : IDisposable {
-    internal const int Commands=8, VolumeSteps=12, SeekSeconds=16, Sources=24, Source=28, VolumePercent=32,
+    internal const int Commands=8, VolumeSteps=12, SeekSeconds=16, StockVolume=20, Sources=24, Source=28, VolumePercent=32,
         Repeat=36, Shuffle=40, HudSerial=44, LastAction=48, UpdateSerial=52, UpdateTag=56;
     internal const int RepeatToggle=1, ShuffleToggle=2;
-    internal const int ActionSeekForward=6, ActionSeekBack=7, ActionRepeat=8, ActionShuffle=9;
+    internal const int ActionSeekForward=6, ActionSeekBack=7, ActionRepeat=8, ActionShuffle=9, ActionStockVolume=11;
     const uint Magic=0x31435253;
 
     MemoryMappedFile map;
@@ -151,39 +151,47 @@ internal static class LogoPatch {
     const long WkttOffset=169357312;
     const string Resource="data/ttdb/ui/ttdb_ui.ttpf";
 
+    // The archive and the manifests cannot change in one step, so the new hash is noted in the game folder first.
+    // Install.mjs reads the same file (finishPendingLogo).
+    const string PendingName="SpotifyRadio-logo-pending.json";
+    static readonly Regex RecordedHash=new Regex("(\""+Regex.Escape(Resource)+"\"\\s*:\\s*\")([a-f0-9]{64})\"");
+
     internal static void ApplyIfChanged(string folder,Action<string> note) {
         var logo=Path.Combine(folder,"logo.png");
         var marker=Path.Combine(folder,"SpotifyRadioLogo.txt");
-        if(!File.Exists(logo))return;
         string temporary=null;
         try {
-            string logoHash=Hash(logo);
-            if(File.Exists(marker)&&File.ReadAllText(marker).Trim()==logoHash)return;
-            var manifests=Manifests(folder);
-            string game=null;
-            foreach(var manifest in manifests) {
-                var match=Regex.Match(File.ReadAllText(manifest),@"""game""\s*:\s*""((?:[^""\\]|\\.)*)""");
-                if(match.Success) { game=Regex.Unescape(match.Groups[1].Value); break; }
-            }
+            var manifest=FindManifest(folder);
+            string game=manifest==null ? null : GameFolder(manifest);
+            if(game!=null)FinishPending(game,manifest,note);
+            if(!File.Exists(logo))return;
             if(game==null) { note("Logo: no Spotify Radio installation manifest found; run the installer once."); return; }
             var archive=Path.Combine(game,Resource.Replace('/','\\'));
             if(!File.Exists(archive)) { note("Logo: the game's UI archive was not found."); return; }
+            // The marker names the logo and the archive it produced, so artwork replaced by the installer is noticed.
+            string logoHash=Hash(logo);
+            var applied=File.Exists(marker) ? File.ReadAllText(marker).Trim().Split(' ') : new string[0];
+            bool sameLogo=applied.Length==3 && applied[0]==logoHash;
+            if(sameLogo && applied[2]==Stamp(archive))return;
             string before=Hash(archive);
+            if(sameLogo && applied[1]==before) { File.WriteAllText(marker,logoHash+" "+before+" "+Stamp(archive)); return; }
+            var shared=Path.Combine(game,"SpotifyRadio-game.json");
+            // The shared record wins: another runner may have changed the artwork since this one was installed.
+            if(Recorded(File.Exists(shared) ? shared : manifest)!=before) {
+                note("Logo: the game's UI archive does not match the installation; run the installer first.");
+                return;
+            }
             byte[] pixels=Encode(LoadRgb(logo));
             temporary=archive+".spotifyradio-logo";
             Rewrite(archive,temporary,pixels);
             string after=Hash(temporary);
-            // The installer checks the archive against its manifests; record the new artwork there.
-            foreach(var manifest in new[]{Path.Combine(game,"SpotifyRadio-game.json")}) {
-                if(File.Exists(manifest))manifests.Add(manifest);
+            if(after!=before) {
+                WriteFile(Path.Combine(game,PendingName),"{\"before\":\""+before+"\",\"after\":\""+after+"\"}\n");
+                File.Replace(temporary,archive,null);
+                temporary=null;
+                FinishPending(game,manifest,note);
             }
-            File.Replace(temporary,archive,null);
-            temporary=null;
-            foreach(var manifest in manifests) {
-                var text=File.ReadAllText(manifest);
-                if(text.Contains(before))File.WriteAllText(manifest,text.Replace(before,after));
-            }
-            File.WriteAllText(marker,logoHash);
+            File.WriteAllText(marker,logoHash+" "+after+" "+Stamp(archive));
             note("Logo: applied logo.png; it shows from the next launch.");
         } catch(Exception e) {
             note("Logo: not applied ("+e.GetBaseException().Message+").");
@@ -192,14 +200,69 @@ internal static class LogoPatch {
         }
     }
 
-    static System.Collections.Generic.List<string> Manifests(string folder) {
-        var result=new System.Collections.Generic.List<string>();
-        var root=Directory.GetParent(folder.TrimEnd('\\','/'));
-        if(root==null)return result;
-        foreach(var candidate in new[]{Path.Combine(root.FullName,"SpotifyRadio-install.json"),
-                                      Path.Combine(root.FullName,"bin","SpotifyRadio-install.json")})
-            if(File.Exists(candidate))result.Add(candidate);
-        return result;
+    // Completes a logo change that was interrupted between the archive and the manifests.
+    internal static void FinishInterrupted(string folder,Action<string> note) {
+        try {
+            var manifest=FindManifest(folder);
+            string game=manifest==null ? null : GameFolder(manifest);
+            if(game!=null)FinishPending(game,manifest,note);
+        } catch(Exception e) { note("Logo: could not finish the previous change ("+e.GetBaseException().Message+")."); }
+    }
+
+    static void FinishPending(string game,string manifest,Action<string> note) {
+        var pending=Path.Combine(game,PendingName);
+        if(!File.Exists(pending))return;
+        var hashes=Regex.Matches(File.ReadAllText(pending),"[a-f0-9]{64}");
+        if(hashes.Count==2) {
+            string before=hashes[0].Value, after=hashes[1].Value;
+            if(Hash(Path.Combine(game,Resource.Replace('/','\\')))==after)
+                foreach(var file in new[]{Path.Combine(game,"SpotifyRadio-game.json"),manifest}) {
+                    if(!File.Exists(file))continue;
+                    var text=File.ReadAllText(file);
+                    // The runner's own record can be older than the shared one, which is the one setup trusts.
+                    if(file!=manifest && Recorded(file)!=before)continue;
+                    var updated=RecordedHash.Replace(text,"${1}"+after+"\"");
+                    if(updated!=text)WriteFile(file,updated);
+                }
+        }
+        File.Delete(pending);
+    }
+
+    static string Recorded(string manifest) {
+        var match=RecordedHash.Match(File.ReadAllText(manifest));
+        return match.Success ? match.Groups[2].Value : null;
+    }
+
+    static string GameFolder(string manifest) {
+        var match=Regex.Match(File.ReadAllText(manifest),@"""game""\s*:\s*""((?:[^""\\]|\\.)*)""");
+        return match.Success ? Regex.Unescape(match.Groups[1].Value) : null;
+    }
+
+    static string Stamp(string file) {
+        var info=new FileInfo(file);
+        return info.Length+"-"+info.LastWriteTimeUtc.Ticks;
+    }
+
+    static void WriteFile(string file,string text) {
+        var writing=file+".spotifyradio-writing";
+        using(var stream=new FileStream(writing,FileMode.Create,FileAccess.Write,FileShare.None)) {
+            var bytes=new UTF8Encoding(false).GetBytes(text);
+            stream.Write(bytes,0,bytes.Length);
+            stream.Flush(true);
+        }
+        if(File.Exists(file))File.Replace(writing,file,null);
+        else File.Move(writing,file);
+    }
+
+    // The helpers can be in <root>/mods, <root>/bin/mods or a VISE plugins folder; the installer writes its manifest
+    // to <root> or <root>/bin.
+    static string FindManifest(string folder) {
+        var parent=Directory.GetParent(folder.TrimEnd('\\','/'));
+        for(int level=0;parent!=null && level<4;++level,parent=parent.Parent)
+            foreach(var candidate in new[]{Path.Combine(parent.FullName,"SpotifyRadio-install.json"),
+                                           Path.Combine(parent.FullName,"bin","SpotifyRadio-install.json")})
+                if(File.Exists(candidate))return candidate;
+        return null;
     }
 
     static string Hash(string file) {

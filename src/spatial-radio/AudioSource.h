@@ -11,7 +11,7 @@ struct AudioSource {
         wchar_t mode[32]{};
         GetPrivateProfileStringW(L"Source", L"Mode", L"app", mode, ARRAYSIZE(mode), ini);
         if (!_wcsicmp(mode, L"app") || !_wcsicmp(mode, L"spotify")) return {};
-        if (!_wcsicmp(mode, L"folder")) return {Mode::Folder, {}};
+        if (!_wcsicmp(mode, L"folder") || !_wcsicmp(mode, L"local")) return {Mode::Folder, {}};
         if (!_wcsicmp(mode, L"ytmdesktop") || !_wcsicmp(mode, L"youtube-music-desktop"))
             return {Mode::YTMusicDesktop, {}};
         if (!_wcsicmp(mode, L"ytmrs") || !_wcsicmp(mode, L"ytm-rs"))

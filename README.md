@@ -76,6 +76,8 @@ Controls apply while the game is focused and the custom station is selected and 
 | Toggle Shuffle | `R3` | `R3` | `Home` |
 | Cycle Source | `X` | `Square` | `Page Down` |
 
+On any **other** station, hold **`D-Pad Left`** or **`Q`** (the radio wheel) and press **`Y` / `B`** or **`Up` / `Down`** to change the volume of the game's own radio in steps of 10%. If you also have the separate `RadioVolume.asi` plugin, that one is used instead.
+
 - Set `Preset=Classic` for the legacy `B` / `X` layout, or `Preset=Custom` to define your own masks in `[Controls]`.
 - Set `AnytimeChords=1` to control playback with the wheel closed by holding **`View` / `Share`**.
 - Manual on-foot receiver toggles: **`Ctrl+Shift+H`** (headphones) and **`Ctrl+Shift+P`** (portable radio/speaker).
@@ -98,6 +100,7 @@ Most options apply **live** while playing (toggling `[Controls] Enabled` or `[Pe
 | `[Behavior]` | `PauseOnFocusLoss` | Pause playback when alt-tabbing away (`0`/`1`) |
 | `[UI]` / `[Card]` | `TrayIcon`, `Hud`, `Enabled`, `X`, `Y`, `Size`, `Opacity` | Tray settings icon, control HUD strip, and optional desktop track card |
 | `[Controls]` | `Preset`, `AnytimeChords`, `SeekSeconds`, `*Key`, `ExitKey` | Button preset, closed-wheel chords, seek step, and keybindings |
+| `[RadioVolume]` | `Enabled`, `PadUp`, `PadDown`, `KeyUp`, `KeyDown` | Volume of the game's own stations from the radio wheel |
 | `[Updates]` | `Check` | Once-a-day GitHub release check (`0`/`1`) |
 
 ---

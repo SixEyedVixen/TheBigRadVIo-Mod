@@ -78,6 +78,7 @@ if ($PreserveReleaseBinaries) {
     if ($LASTEXITCODE -ne 0) { throw 'Could not compile the standalone audio check.' }
 }
 Copy-Item -LiteralPath "$sourceRoot/src/vise-sdk/LICENSE" -Destination "$payload/VISE-LICENSE.txt"
+Copy-Item -LiteralPath "$sourceRoot/src/third-party/RadioVolume-LICENSE.txt" -Destination "$payload/RadioVolume-LICENSE.txt"
 $zip = "$build/payload.zip"
 Compress-Archive -Path "$payload/*" -DestinationPath $zip
 $csc = "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe"

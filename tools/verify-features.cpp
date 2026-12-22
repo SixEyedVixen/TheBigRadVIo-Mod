@@ -10,7 +10,9 @@ static SHORT keys[256];
 static SHORT mockKey(int key) { return key >= 0 && key < 256 ? keys[key] : 0; }
 #define GetAsyncKeyState mockKey
 #include "../src/radio-trial/RadioControls.h"
+#include "../src/radio-trial/StockRadioVolume.h"
 #undef GetAsyncKeyState
+#include "../src/spatial-radio/AudioSource.h"
 #include "../src/spatial-radio/ControlBridge.h"
 #include "../src/spatial-radio/ReplayGain.h"
 #include "../src/spatial-radio/Loudness.h"
@@ -128,6 +130,73 @@ static int sourceTest() {
     return 0;
 }
 
+static int aliasTest() {
+    using Mode = AudioSource::Mode;
+    const std::pair<const char*, Mode> names[]{{"app", Mode::Spotify}, {"spotify", Mode::Spotify}, {"folder", Mode::Folder},
+        {"local", Mode::Folder}, {"ytmdesktop", Mode::YTMusicDesktop}, {"youtube-music-desktop", Mode::YTMusicDesktop},
+        {"ytmrs", Mode::YTMRs}, {"ytm-rs", Mode::YTMRs}, {"unknown", Mode::Disabled}};
+    for (const auto& [name, mode] : names) {
+        const auto ini = writeIni(L"sr-alias.ini", (std::string("[Source]\r\nMode=") + name + "\r\n").c_str());
+        CHECK(AudioSource::load(ini.c_str()).mode == mode);
+        DeleteFileW(ini.c_str());
+    }
+    return 0;
+}
+
+// The game's own radio volume, against memory laid out like the game image.
+static int stockVolumeTest() {
+    using namespace stock_radio;
+    auto* const image = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0xA000000, MEM_RESERVE, PAGE_READWRITE));
+    CHECK(image);
+    const auto base = reinterpret_cast<uintptr_t>(image);
+    Volume unmapped;
+    CHECK(!unmapped.poll(base, {true, false, XINPUT_GAMEPAD_DPAD_LEFT}, 1).held && unmapped.failed());
+    CHECK(VirtualAlloc(image + kVolume, 4, MEM_COMMIT, PAGE_READWRITE) && VirtualAlloc(image + kWheel, 1, MEM_COMMIT, PAGE_READWRITE));
+    auto& level = *reinterpret_cast<int32_t*>(image + kVolume);
+    auto& wheel = image[kWheel];
+    const uint32_t hold = XINPUT_GAMEPAD_DPAD_LEFT, y = hold | XINPUT_GAMEPAD_Y, b = hold | XINPUT_GAMEPAD_B;
+    Volume volume;
+    ULONGLONG t = 1000;
+    level = 5;
+    CHECK(!volume.poll(base, {true, false, y}, t).held && level == 5); // the wheel is closed
+    wheel = 1;
+    CHECK(!volume.poll(base, {false, false, y}, t).held && level == 5); // the game is not in front
+    CHECK(volume.poll(base, {true, false, XINPUT_GAMEPAD_Y}, t).step == 0 && level == 5); // the weapon wheel uses LB
+    auto result = volume.poll(base, {true, false, y}, t);
+    CHECK(result.held && result.step == 1 && result.level == 6 && level == 6);
+    CHECK(volume.poll(base, {true, false, y}, t += 100).step == 0 && level == 6);
+    CHECK(volume.poll(base, {true, false, y}, t += 60).step == 1 && level == 7); // held: repeats
+    CHECK(volume.poll(base, {true, false, y | b}, t += 200).step == 0 && level == 7);
+    CHECK(volume.poll(base, {true, false, b}, t += 1).step == -1 && level == 6);
+    level = 10;
+    volume.poll(base, {true, false, hold}, t += 20);
+    result = volume.poll(base, {true, false, y}, t += 20);
+    CHECK(result.step == 1 && result.level == 10 && level == 10);
+    // Spotify Radio keeps its own pad controls; the arrow keys report a step and leave the game's volume alone.
+    volume.poll(base, {true, true, hold}, t += 20);
+    CHECK(volume.poll(base, {true, true, b}, t += 20).step == 0 && level == 10);
+    keys['Q'] = keys[VK_DOWN] = static_cast<SHORT>(0x8000);
+    result = volume.poll(base, {true, true, 0}, t += 200);
+    CHECK(result.step == -1 && result.level == -1 && level == 10);
+    CHECK(volume.poll(base, {true, false, 0}, t += 200).step == -1 && level == 9);
+    keys['Q'] = keys[VK_DOWN] = 0;
+    const auto off = writeIni(L"sr-volume.ini", "[RadioVolume]\r\nEnabled=0\r\n");
+    volume.load(off.c_str());
+    CHECK(!volume.poll(base, {true, false, y}, t += 200).held && level == 9);
+    const auto custom = writeIni(L"sr-volume.ini", "[RadioVolume]\r\nPadUp=512\r\n");
+    volume.load(custom.c_str());
+    CHECK(volume.poll(base, {true, false, y}, t += 200).step == 0);
+    CHECK(volume.poll(base, {true, false, hold | XINPUT_GAMEPAD_RIGHT_SHOULDER}, t += 200).step == 1 && level == 10);
+    DeleteFileW(custom.c_str());
+    // A value that is not a volume is never written.
+    level = 4711;
+    CHECK(volume.poll(base, {true, false, b}, t += 200).step == 0 && level == 4711 && volume.failed());
+    level = 5;
+    CHECK(volume.poll(base, {true, false, b}, t += 200).step == 0 && level == 5);
+    VirtualFree(image, 0, MEM_RELEASE);
+    return 0;
+}
+
 static int replayGainTest() {
     using namespace replay_gain;
     float db = 0;
@@ -226,7 +295,7 @@ static int loudnessTest() {
 }
 
 int main() {
-    if (controlsTest() || sourceTest() || replayGainTest() || loudnessTest()) return 1;
-    std::printf("Features PASS: control presets, holds, chords and exit taps, source cycling, ReplayGain tags, loudness and its cache.\n");
+    if (controlsTest() || sourceTest() || aliasTest() || stockVolumeTest() || replayGainTest() || loudnessTest()) return 1;
+    std::printf("Features PASS: control presets, holds, chords and exit taps, source cycling and names, radio volume, ReplayGain tags, loudness and its cache.\n");
     return 0;
 }
