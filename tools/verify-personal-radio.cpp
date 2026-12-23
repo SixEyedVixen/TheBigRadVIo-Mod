@@ -3,7 +3,7 @@
 #include <cstdio>
 #include "../src/spatial-radio/PersonalRadio.h"
 
-using namespace spotify_radio;
+using namespace bigradvio;
 
 static bool closeTo(float a, float b) { return std::abs(a - b) < 0.0001f; }
 

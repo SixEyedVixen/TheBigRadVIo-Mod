@@ -78,7 +78,7 @@ export function writeJson(filename, value) {
 }
 
 export async function withLock(root, fn) {
-    const filename = path.join(root, 'SpotifyRadio-setup-lock.sqlite');
+    const filename = path.join(root, 'TheBigRadVIo-setup-lock.sqlite');
     const sqliteFiles = ['', '-journal', '-wal', '-shm'].map(suffix => filename + suffix);
     assertUnredirectedPaths(sqliteFiles);
     for (const file of sqliteFiles) {
@@ -90,7 +90,7 @@ export async function withLock(root, fn) {
         db.exec('PRAGMA busy_timeout = 0; CREATE TABLE IF NOT EXISTS setup_lock (active INTEGER); BEGIN IMMEDIATE');
         return await fn();
     } catch (error) {
-        if (error.errcode === 5) throw new Error('Another Spotify Radio setup operation is using ' + root);
+        if (error.errcode === 5) throw new Error('Another TheBigRadVIo setup operation is using ' + root);
         throw error;
     } finally { db.close(); }
 }
@@ -120,8 +120,8 @@ function validatePlan(operation, policy) {
     const paths = new Set([operation.journal, operation.journal + '.writing']);
     if (operation.marker) paths.add(operation.marker);
     const inis = new Set(policy.inis.map(fileKey));
-    const stages = new Map(policy.managed.map(file => [fileKey(file + '.spotify-radio-new-' + plan.id), fileKey(file)]));
-    const holds = new Map(policy.managed.map(file => [fileKey(file + '.spotify-radio-old-' + plan.id), fileKey(file)]));
+    const stages = new Map(policy.managed.map(file => [fileKey(file + '.thebigradvio-new-' + plan.id), fileKey(file)]));
+    const holds = new Map(policy.managed.map(file => [fileKey(file + '.thebigradvio-old-' + plan.id), fileKey(file)]));
     const originals = new Map(policy.originals.map(({file, original}) => [fileKey(file), original]));
     const track = filename => {
         paths.add(absoluteFile(filename));
@@ -143,8 +143,8 @@ function validatePlan(operation, policy) {
         destinations.add(to);
         const iniBackup = inis.has(from) && to.startsWith(from + '.backup-') && to.endsWith('.bak') &&
             uuid.test(to.slice(from.length + '.backup-'.length, -'.bak'.length));
-        const originalPair = (originals.has(from) && to === from + '.spotify-radio-original' && originals.get(from) === move.hash) ||
-            (originals.has(to) && from === to + '.spotify-radio-original' && originals.get(to) === move.hash);
+        const originalPair = (originals.has(from) && to === from + '.thebigradvio-original' && originals.get(from) === move.hash) ||
+            (originals.has(to) && from === to + '.thebigradvio-original' && originals.get(to) === move.hash);
         check(from !== to && ((staged.has(from) && stages.get(from) === to) ||
             (trash.has(to) && holds.get(to) === from) || (inis.has(from) && inis.has(to)) ||
             iniBackup || originalPair), 'Unauthorized transaction move.');
@@ -158,8 +158,8 @@ export class SetupTransaction {
     constructor(root, game) {
         this.root = root;
         this.game = game;
-        this.journal = path.join(game ?? root, game ? 'SpotifyRadio-game-transaction.json' : 'SpotifyRadio-transaction.json');
-        this.marker = game && path.join(root, 'SpotifyRadio-pending-game.json');
+        this.journal = path.join(game ?? root, game ? 'TheBigRadVIo-game-transaction.json' : 'TheBigRadVIo-transaction.json');
+        this.marker = game && path.join(root, 'TheBigRadVIo-pending-game.json');
         this.plan = {version: 1, id: randomUUID(), runner: root, game, cursor: 0, ready: false,
             stages: [], moves: [], trash: []};
     }
@@ -173,13 +173,13 @@ export class SetupTransaction {
     }
 
     stage(destination) {
-        const filename = destination + '.spotify-radio-new-' + this.plan.id;
+        const filename = destination + '.thebigradvio-new-' + this.plan.id;
         this.plan.stages.push(this.file(filename));
         return filename;
     }
 
     hold(filename) {
-        const destination = filename + '.spotify-radio-old-' + this.plan.id;
+        const destination = filename + '.thebigradvio-old-' + this.plan.id;
         this.plan.trash.push(this.file(destination));
         return destination;
     }
@@ -210,7 +210,7 @@ export class SetupTransaction {
     discard(recovering = false) {
         if (recovering) assertUnredirectedPaths([this.journal, ...this.plan.stages, ...(this.marker ? [this.marker] : [])]);
         for (const stage of this.plan.stages) {
-            check(stage.endsWith('.spotify-radio-new-' + this.plan.id), 'Invalid transaction staging entry.');
+            check(stage.endsWith('.thebigradvio-new-' + this.plan.id), 'Invalid transaction staging entry.');
             const filename = this.file(stage);
             if (exists(filename)) fs.unlinkSync(filename);
         }
@@ -250,7 +250,7 @@ export class SetupTransaction {
             }
         }
         for (const trash of this.plan.trash) {
-            check(trash.endsWith('.spotify-radio-old-' + this.plan.id), 'Invalid transaction cleanup entry.');
+            check(trash.endsWith('.thebigradvio-old-' + this.plan.id), 'Invalid transaction cleanup entry.');
             const filename = this.file(trash);
             if (!exists(filename)) continue;
             if (recovering) {

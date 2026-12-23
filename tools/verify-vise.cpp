@@ -46,7 +46,7 @@ int main() {
         AudioSource{}.matches(LR"(C:\Players\chrome.exe)")) return 12;
     wchar_t ini[MAX_PATH]{};
     GetTempPathW(ARRAYSIZE(ini), ini);
-    std::wstring path = std::wstring(ini) + L"spotify-radio-source-" + std::to_wstring(GetCurrentProcessId()) + L".ini";
+    std::wstring path = std::wstring(ini) + L"thebigradvio-source-" + std::to_wstring(GetCurrentProcessId()) + L".ini";
     DeleteFileW(path.c_str());
     auto loadedMode = [&](const wchar_t* value) {
         WritePrivateProfileStringW(L"Source", L"Mode", value, path.c_str());
@@ -65,7 +65,7 @@ int main() {
     if (!released) return 11;
     CloseHandle(released);
 
-    HMODULE module = LoadLibraryW(L"mods\\SpotifyRadioVise.asi");
+    HMODULE module = LoadLibraryW(L"mods\\TheBigRadVIoVise.asi");
     if (!module) return 1;
     const auto load = reinterpret_cast<vise_plugin_entry_fn>(GetProcAddress(module, "vise_plugin_init"));
     const auto stop = reinterpret_cast<vise_plugin_shutdown_fn>(GetProcAddress(module, "vise_plugin_shutdown"));
@@ -85,7 +85,7 @@ int main() {
     host.resolve_native_name = resolve;
     if (load(&host, &info) != VISE_OK || registered != 1 || !callback) return 5;
     if (load(&host, &info) != VISE_ERR_ALREADY_REGISTERED || registered != 1) return 6;
-    if (info.name.len != 13 || std::memcmp(info.name.data, "Spotify Radio", 13)) return 7;
+    if (info.name.len != 12 || std::memcmp(info.name.data, "TheBigRadVIo", 12)) return 7;
     callback(nullptr, 0.016);
     stop(&host);
     stop(&host);

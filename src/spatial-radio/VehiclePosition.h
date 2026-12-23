@@ -8,7 +8,7 @@ struct Entity {
 };
 struct Vector {
     float x,y,z,padding;
-    spotify_radio::Position xyz() const { return {x,y,z}; }
+    bigradvio::Position xyz() const { return {x,y,z}; }
 };
 // World-space camera-to-world basis and position, in the order returned by
 // the same transform accessor that feeds the game's Euler-angle native.
@@ -41,7 +41,7 @@ inline bool available() {
 class Emitter {
 public:
     template<class ReceiverIsTuned, class ReadCamera>
-    spotify_radio::StereoGain update(bool seated, bool tuned, bool retuning, float range, bool& receiverOff,
+    bigradvio::StereoGain update(bool seated, bool tuned, bool retuning, float range, bool& receiverOff,
                                     ReceiverIsTuned receiverIsTuned, ReadCamera readCamera) {
         const auto ped = call<Entity>(player);
         if (!ped) return {};
@@ -59,7 +59,7 @@ public:
         const auto vehiclePosition = call<Vector>(coords, vehicle.a, vehicle.b, 1ull).xyz();
         const auto playerPosition = call<Vector>(coords, ped.a, ped.b, 1ull).xyz();
         const CameraFrame camera = readCamera();
-        return spotify_radio::spatialGain(vehiclePosition, playerPosition, camera.position.xyz(),
+        return bigradvio::spatialGain(vehiclePosition, playerPosition, camera.position.xyz(),
                                           camera.right.xyz(), false, true, range);
     }
 

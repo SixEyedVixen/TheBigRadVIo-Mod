@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="1024" height="1024">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a1050"/><stop offset=".45" stop-color="#b0218f"/><stop offset=".72" stop-color="#ff5fb0"/><stop offset="1" stop-color="#ffb070"/></linearGradient>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset="1" stop-color="#ff4fa3"/></linearGradient>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a1f9c"/><stop offset="1" stop-color="#1b0c33"/></linearGradient>
+    <linearGradient id="neon" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#48f0e6"/><stop offset="1" stop-color="#ff69c7"/></linearGradient>
+    <clipPath id="disc"><path d="M116 0H396V165H116zM116 172H396V188H116zM116 197H396V212H116zM116 223H396V236H116zM116 249H396V260H116zM116 275H396V284H116zM116 300H396V308H116z"/></clipPath>
+    <g id="palm" fill="#1a0a2b"><path d="M-7 0Q4 -110 -4 -214L8 -214Q16 -110 11 0z"/><g transform="translate(2 -212)"><path id="leaf" d="M0 0Q34 -44 92 -20Q50 -20 0 6z"/><path d="M0 0Q22 -64 74 -66Q34 -46 4 6z"/><path d="M0 0Q48 -14 86 34Q44 8 -2 8z"/><path d="M0 0Q-34 -44 -92 -20Q-50 -20 0 6z"/><path d="M0 0Q-22 -64 -74 -66Q-34 -46 -4 6z"/><path d="M0 0Q-48 -14 -86 34Q-44 8 2 8z"/></g></g>
+  </defs>
+  <rect width="512" height="512" fill="url(#sky)"/>
+  <circle cx="256" cy="190" r="132" fill="url(#sun)" clip-path="url(#disc)"/>
+  <path fill="#3a1360" d="M0 330V286H26V262H52V292H74V244H104V300H124V270H150V330zM362 330V276H388V240H416V294H436V256H462V284H486V268H512V330z"/>
+  <rect y="328" width="512" height="184" fill="url(#sea)"/>
+  <g stroke="#ff8fd0" stroke-opacity=".45" stroke-width="3" stroke-linecap="round"><path d="M176 346H336M206 362H306M40 372H104M400 366H470"/></g>
+  <use href="#palm" transform="translate(58 352) rotate(6) scale(1.12)"/>
+  <use href="#palm" transform="translate(456 352) rotate(-6) scale(-1 1)"/>
+  <g font-family="Impact, 'Arial Black', sans-serif" text-anchor="middle" stroke-linejoin="round">
+    <g transform="translate(256 0) skewX(-8)">
+      <g transform="translate(34 0)"><text y="306" font-size="66" letter-spacing="5" fill="none" stroke="#12071f" stroke-width="20">THE BIG</text><text y="306" font-size="66" letter-spacing="5" fill="url(#neon)">THE BIG</text></g>
+      <g transform="translate(54 0)"><text y="436" font-size="142" letter-spacing="2" fill="none" stroke="#12071f" stroke-width="28">RADVIO</text><text y="436" font-size="142" letter-spacing="2" fill="none" stroke="#48f0e6" stroke-width="8">RADVIO</text><text y="436" font-size="142" letter-spacing="2"><tspan fill="#ffffff">RAD</tspan><tspan fill="#ff69c7">VI</tspan><tspan fill="#ffffff">O</tspan></text></g>
+    </g>
+  </g>
+  <g fill="url(#neon)"><path d="M150 488V474H166V488zM174 488V462H190V488zM198 488V468H214V488zM222 488V456H238V488zM246 488V464H262V488zM270 488V452H286V488zM294 488V466H310V488zM318 488V460H334V488zM342 488V474H358V488z"/></g>
+</svg>

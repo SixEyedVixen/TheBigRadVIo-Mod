@@ -25,7 +25,7 @@
 #include "FolderControls.h"
 #include "RadioLifetime.h"
 #include "AudioSource.h"
-#include "SpotifyRenderQueue.h"
+#include "RenderQueue.h"
 #include "ControlBridge.h"
 #include "MixerDuck.h"
 #include <shellapi.h>
@@ -323,8 +323,8 @@ int checkSpotifyRoute(AudioRouting& routing, SpatialBridge* spatial, const Radio
         status = configureSpotifyCapture(spotify, format, capture, samplesReady);
         ComPtr<IAudioCaptureClient> reader;
         if (SUCCEEDED(status)) status = capture->GetService(IID_PPV_ARGS(&reader));
-        using RenderBuffers = std::array<std::array<short, 2 * SpotifyRenderQueue::slotFrames>,
-                                         SpotifyRenderQueue::slotCount>;
+        using RenderBuffers = std::array<std::array<short, 2 * RenderQueue::slotFrames>,
+                                         RenderQueue::slotCount>;
         const std::unique_ptr<RenderBuffers> buffers(new (std::nothrow) RenderBuffers{});
         if (SUCCEEDED(status) && !buffers) status = E_OUTOFMEMORY;
         if (SUCCEEDED(status)) {
@@ -336,16 +336,16 @@ int checkSpotifyRoute(AudioRouting& routing, SpatialBridge* spatial, const Radio
                 "captureBufferFrames=%u bufferHr=%08lx period100ns=%lld periodHr=%08lx "
                 "eventCapture=%d renderQueueLimit=%u renderSlotFrames=%u\n", format.nSamplesPerSec, format.nChannels,
                 format.wBitsPerSample, bufferFrames, bufferResult, devicePeriod, periodResult, !!samplesReady,
-                SpotifyRenderQueue::slotCount, SpotifyRenderQueue::slotFrames);
+                RenderQueue::slotCount, RenderQueue::slotFrames);
             status = capture->Start();
         }
         if (SUCCEEDED(status)) std::printf("Spatial %ls active: verified alternate source and main Windows output.\n", routing.sourceLabel());
-        SpotifyRenderQueue queue;
-        spotify_radio::StereoGain previous{};
-        spotify_radio::SpatialProcessor processor(spatial ? spotify_radio::SpatialSettings::load()
-                                                          : spotify_radio::SpatialSettings{});
-        spotify_radio::SettingsWatch settingsWatch;
-        spotify_radio::SpatialSettings liveSettings;
+        RenderQueue queue;
+        bigradvio::StereoGain previous{};
+        bigradvio::SpatialProcessor processor(spatial ? bigradvio::SpatialSettings::load()
+                                                          : bigradvio::SpatialSettings{});
+        bigradvio::SettingsWatch settingsWatch;
+        bigradvio::SpatialSettings liveSettings;
         SpatialReader spatialReader;
         bool receiverMuted = false;
         bool sourceStarted = false;
@@ -448,7 +448,7 @@ int checkSpotifyRoute(AudioRouting& routing, SpatialBridge* spatial, const Radio
                     bool render = fits && !playback.paused;
                     if (playback.paused) ++diagnostics.count.quiet;
                     if (render) {
-                        const auto gain = spatial ? playback.gain : spotify_radio::spatialGain(
+                        const auto gain = spatial ? playback.gain : bigradvio::spatialGain(
                             {step < 325 ? -5.0f : 5.0f, 2, 0}, {}, {}, {1,0,0}, false, true);
                         const bool silent = !data || (flags & AUDCLNT_BUFFERFLAGS_SILENT);
                         const auto* input = reinterpret_cast<const short*>(data);
@@ -507,12 +507,12 @@ int checkSpotifyRoute(AudioRouting& routing, SpatialBridge* spatial, const Radio
                         }
                     } else if (!fits && !playback.paused) {
                         diagnostics.queued(voice.BuffersQueued, queue.queuedFrames());
-                        if (frames > SpotifyRenderQueue::slotFrames) ++diagnostics.count.oversized;
+                        if (frames > RenderQueue::slotFrames) ++diagnostics.count.oversized;
                         else ++diagnostics.count.queueFull;
                         diagnostics.count.droppedFrames += frames;
                         // Variable-size packets can reach the cap before the
                         // pre-roll target. Drain the queued PCM in that case.
-                        if (!sourceStarted && !queue.empty() && frames <= SpotifyRenderQueue::slotFrames) {
+                        if (!sourceStarted && !queue.empty() && frames <= RenderQueue::slotFrames) {
                             status = source->Start();
                             if (FAILED(status)) break;
                             sourceStarted = true;
@@ -646,7 +646,7 @@ void launchPlayer(const AudioSource& source, const wchar_t* ini) {
         result = ShellExecuteW(nullptr, L"open", L"spotify:", nullptr, nullptr, SW_SHOWMINNOACTIVE); // Store version
     }
     std::printf("[source] Launch %ls: %s\n", source.processName(),
-                reinterpret_cast<INT_PTR>(result) > 32 ? "started" : "player not found; set PlayerPath in SpotifyRadio.ini");
+                reinterpret_cast<INT_PTR>(result) > 32 ? "started" : "player not found; set PlayerPath in TheBigRadVIo.ini");
 }
 
 // The sources the switch button can select right now: running, or installed when LaunchPlayer=1.
@@ -736,14 +736,14 @@ int runMixerCapture(const AudioSource& source, const wchar_t* ini, SpatialBridge
             std::printf("Spatial %ls active: Volume Mixer mode, player lowered to %.2f%%.\n", source.processName(),
                         duck.level() * 100);
         else std::printf("[mixer] capture failed hr=%08lx\n", status);
-        using RenderBuffers = std::array<std::array<short, 2 * SpotifyRenderQueue::slotFrames>, SpotifyRenderQueue::slotCount>;
+        using RenderBuffers = std::array<std::array<short, 2 * RenderQueue::slotFrames>, RenderQueue::slotCount>;
         const std::unique_ptr<RenderBuffers> buffers(new (std::nothrow) RenderBuffers{});
-        std::vector<short> converted(2 * SpotifyRenderQueue::slotFrames);
+        std::vector<short> converted(2 * RenderQueue::slotFrames);
         if (!buffers) status = E_OUTOFMEMORY;
-        SpotifyRenderQueue queue;
-        spotify_radio::SpatialProcessor processor(spotify_radio::SpatialSettings::load(ini, source.mode));
-        spotify_radio::SettingsWatch settingsWatch(ini, source.mode);
-        spotify_radio::SpatialSettings liveSettings;
+        RenderQueue queue;
+        bigradvio::SpatialProcessor processor(bigradvio::SpatialSettings::load(ini, source.mode));
+        bigradvio::SettingsWatch settingsWatch(ini, source.mode);
+        bigradvio::SpatialSettings liveSettings;
         SpatialReader spatialReader;
         bool receiverMuted = false, sourceStarted = false;
         const HANDLE playerProcess = OpenProcess(SYNCHRONIZE, FALSE, target);
@@ -822,7 +822,7 @@ int runMixerCapture(const AudioSource& source, const wchar_t* ini, SpatialBridge
                             }
                         }
                     } else if (!fits && !playback.paused) {
-                        if (!sourceStarted && !queue.empty() && frames <= SpotifyRenderQueue::slotFrames) {
+                        if (!sourceStarted && !queue.empty() && frames <= RenderQueue::slotFrames) {
                             if (FAILED(status = voice->Start())) break;
                             sourceStarted = true;
                         }
@@ -854,7 +854,7 @@ int runMixerCapture(const AudioSource& source, const wchar_t* ini, SpatialBridge
 }
 
 bool checkSpatialProcessor() {
-    using namespace spotify_radio;
+    using namespace bigradvio;
     const auto config = SpatialSettings::load();
     const auto left = spatialGain({-3, 0, 0}, {}, {}, {1, 0, 0}, false, true, config.range);
     const auto right = spatialGain({3, 0, 0}, {}, {}, {1, 0, 0}, false, true, config.range);
@@ -964,17 +964,17 @@ private:
 };
 
 void renderFolder(const RadioLifetime& game, SpatialBridge& spatial, folder_radio::Player& player,
-                  spotify_radio::SpatialSettings settings, const std::atomic<float>& volume,
+                  bigradvio::SpatialSettings settings, const std::atomic<float>& volume,
                   AudioDiagnostics& diagnostics) {
     if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED))) return;
     {
         FolderOutput output;
-        spotify_radio::SpatialProcessor processor(settings);
-        spotify_radio::SettingsWatch settingsWatch;
-        spotify_radio::SpatialSettings liveSettings;
+        bigradvio::SpatialProcessor processor(settings);
+        bigradvio::SettingsWatch settingsWatch;
+        bigradvio::SpatialSettings liveSettings;
         SpatialReader spatialReader;
         constexpr unsigned frames = 882; // 20 ms
-        std::array<std::array<short, 2 * frames>, SpotifyRenderQueue::slotCount> buffers{};
+        std::array<std::array<short, 2 * frames>, RenderQueue::slotCount> buffers{};
         std::array<short, 2 * frames> input{};
         while (game.alive()) {
             const auto opened = output.open();
@@ -983,7 +983,7 @@ void renderFolder(const RadioLifetime& game, SpatialBridge& spatial, folder_radi
                 if (!game.alive(1500)) break;
                 continue;
             }
-            SpotifyRenderQueue queue;
+            RenderQueue queue;
             bool started = false, receiverMuted = false, hadMusic = false;
             bool trackChange = false;
             auto seekRevision = player.seekRevision();
@@ -1078,7 +1078,7 @@ int runFolderMode(DWORD pid, const RadioLifetime& game, SpatialBridge* spatial, 
                   std::atomic<float>* sharedVolume = nullptr, ControlLink* control = nullptr) {
     std::printf("Folder music mode.\n");
     wchar_t name[80]{};
-    swprintf_s(name, L"Local\\LarpRadioFolder-%lu", pid);
+    swprintf_s(name, L"Local\\TheBigRadVIo-Folder-%lu", pid);
     const HANDLE mapping = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0,
                                               sizeof(folder_radio::Bridge), name);
     auto* bridge = mapping ? static_cast<folder_radio::Bridge*>(MapViewOfFile(mapping, FILE_MAP_WRITE, 0, 0,
@@ -1090,13 +1090,13 @@ int runFolderMode(DWORD pid, const RadioLifetime& game, SpatialBridge* spatial, 
     }
     bridge->magic = folder_radio::kMagic;
     wchar_t wheelName[80]{};
-    swprintf_s(wheelName, L"Local\\LarpSpotifyRadio-%lu", pid);
+    swprintf_s(wheelName, L"Local\\TheBigRadVIo-Desktop-%lu", pid);
     HANDLE wheelMap = nullptr;
     WheelBridge* wheel = nullptr;
     folder_radio::Player player;
     constexpr auto modeFolder = AudioSource::Mode::Folder;
-    const auto initialSettings = spotify_radio::SpatialSettings::load(ini.c_str(), modeFolder);
-    const spotify_radio::RadioVolumeSetting volumeSetting(modeFolder);
+    const auto initialSettings = bigradvio::SpatialSettings::load(ini.c_str(), modeFolder);
+    const bigradvio::RadioVolumeSetting volumeSetting(modeFolder);
     std::atomic<float> localVolume{initialSettings.radioVolume};
     std::atomic<float>& radioVolume = sharedVolume ? *sharedVolume : localVolume;
     const auto applyIni = [&] {
@@ -1175,14 +1175,14 @@ int runFolderMode(DWORD pid, const RadioLifetime& game, SpatialBridge* spatial, 
             const LONG device = InterlockedCompareExchange(&wheel->deviceTransport, 0, 0);
             if (screen != 2 && device != lastDeviceCommand) {
                 lastDeviceCommand = device;
-                const auto mode = spotify_radio::deviceTransportMode(static_cast<uint32_t>(device));
+                const auto mode = bigradvio::deviceTransportMode(static_cast<uint32_t>(device));
                 const auto tick = static_cast<ULONGLONG>(InterlockedCompareExchange64(&wheel->tick, 0, 0));
                 if (tick && (now <= tick || now - tick <= 1000) && !(cmd & (folder_radio::kPlay | folder_radio::kPause))) {
-                    if (mode == spotify_radio::DeviceTransport::Stopped && (player.playing() || pausedByGame)) {
+                    if (mode == bigradvio::DeviceTransport::Stopped && (player.playing() || pausedByGame)) {
                         player.command(folder_radio::kPause);
                         pausedByReceiver = true;
                         pausedByGame = false;
-                    } else if (mode == spotify_radio::DeviceTransport::Listening && pausedByReceiver) {
+                    } else if (mode == bigradvio::DeviceTransport::Listening && pausedByReceiver) {
                         player.command(folder_radio::kPlay);
                         pausedByReceiver = false;
                     }
@@ -1263,7 +1263,7 @@ int folderTest(const std::wstring& folder, int seconds) {
 int main(int argc, char** argv) {
     const auto directory = moduleDirectory();
     if (directory.empty()) return 1;
-    const auto ini = directory + L"SpotifyRadio.ini";
+    const auto ini = directory + L"TheBigRadVIo.ini";
     if (argc == 2 && std::string_view(argv[1]) == "--repair-playback-output") {
         if (FAILED(RoInitialize(RO_INIT_MULTITHREADED))) return 35;
         bool repaired = false;
@@ -1287,12 +1287,12 @@ int main(int argc, char** argv) {
         {
             ComPtr<IMMDeviceEnumerator> devices;
             if (SUCCEEDED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&devices))))
-                result = MixerDuck::recover(*devices.Get(), (mods + L"\\SpotifyRadio.ini").c_str()) ? 3 : 0;
+                result = MixerDuck::recover(*devices.Get(), (mods + L"\\TheBigRadVIo.ini").c_str()) ? 3 : 0;
         }
         RoUninitialize();
         return result;
     }
-    const auto logPath = directory + L"SpotifySpatialAudio.log";
+    const auto logPath = directory + L"TheBigRadVIoAudio.log";
     FILE* output = nullptr;
     if (_wfreopen_s(&output, logPath.c_str(), L"w", stdout)) return 1;
     setvbuf(stdout, nullptr, _IONBF, 0);
@@ -1347,7 +1347,7 @@ int main(int argc, char** argv) {
     const auto pid = static_cast<DWORD>(std::strtoul(argv[1], nullptr, 10));
     const RadioLifetime game(pid);
     wchar_t name[70]{};
-    swprintf_s(name, L"Local\\LarpSpotifySpatial-%lu", pid);
+    swprintf_s(name, L"Local\\TheBigRadVIo-Spatial-%lu", pid);
     const HANDLE mapping = OpenFileMappingW(FILE_MAP_WRITE, FALSE, name);
     auto* spatial = mapping ? static_cast<SpatialBridge*>(MapViewOfFile(mapping, FILE_MAP_WRITE, 0, 0,
                                                                          sizeof(SpatialBridge))) : nullptr;
@@ -1383,7 +1383,7 @@ int main(int argc, char** argv) {
                     const bool first = !stamp.dwLowDateTime && !stamp.dwHighDateTime;
                     stamp = attributes.ftLastWriteTime;
                     if (!first && current >= 0 && current != static_cast<int>(AudioSource::Mode::Folder))
-                        volume = spotify_radio::RadioVolumeSetting(static_cast<AudioSource::Mode>(current)).read(ini.c_str());
+                        volume = bigradvio::RadioVolumeSetting(static_cast<AudioSource::Mode>(current)).read(ini.c_str());
                 }
             }
             wchar_t mode[32]{};
@@ -1400,7 +1400,7 @@ int main(int argc, char** argv) {
             }
             const int current = volumeMode.load();
             if (current >= 0) {
-                const spotify_radio::RadioVolumeSetting setting(static_cast<AudioSource::Mode>(current));
+                const bigradvio::RadioVolumeSetting setting(static_cast<AudioSource::Mode>(current));
                 if (const LONG steps = InterlockedExchange(&bridge->volumeSteps, 0)) {
                     setting.adjust(ini.c_str(), 0.05f * static_cast<float>(steps), volume);
                     radio_control::announce(*bridge, steps > 0 ? radio_control::VolumeUp : radio_control::VolumeDown);
@@ -1417,7 +1417,7 @@ int main(int argc, char** argv) {
         GetPrivateProfileStringW(L"Source", L"Mode", L"app", mode, ARRAYSIZE(mode), ini.c_str());
         const LONG sourceId = radio_control::sourceFromMode(mode);
         runningSource = sourceId;
-        const spotify_radio::RadioVolumeSetting setting(source.mode);
+        const bigradvio::RadioVolumeSetting setting(source.mode);
         volume = setting.read(ini.c_str());
         volumeMode = source.mode == AudioSource::Mode::Disabled ? -1 : static_cast<int>(source.mode);
         if (auto* bridge = control.get()) {
@@ -1426,7 +1426,7 @@ int main(int argc, char** argv) {
             InterlockedExchange(&bridge->shuffle, 0);
         }
         const RadioLifetime session(pid, switched);
-        const auto settings = spotify_radio::SpatialSettings::load(ini.c_str(), source.mode);
+        const auto settings = bigradvio::SpatialSettings::load(ini.c_str(), source.mode);
         std::printf("[spatial] source=%d volume=%.3f interior=%.3f exterior=%.3f range=%.1f targetRms=%.3f fadeMs=%.0f\n",
             static_cast<int>(source.mode), settings.radioVolume, settings.interior, settings.exterior,
             settings.range, settings.targetRms, settings.fadeMs);
@@ -1435,7 +1435,7 @@ int main(int argc, char** argv) {
         } else if (source.isDesktopSource()) {
             launchPlayer(source, ini.c_str());
             SetLastError(ERROR_SUCCESS);
-            const HANDLE owner = CreateMutexW(nullptr, TRUE, L"Local\\LarpSpotifyAudioRouteOwner");
+            const HANDLE owner = CreateMutexW(nullptr, TRUE, L"Local\\TheBigRadVIo-RouteOwner");
             if (owner && GetLastError() != ERROR_ALREADY_EXISTS) {
                 const bool mixer = useMixer(source, ini.c_str());
                 std::printf("[source] %ls via %s.\n", source.processName(), mixer ? "the Volume Mixer" : "a muted output");
@@ -1449,7 +1449,7 @@ int main(int argc, char** argv) {
                     if (!session.alive(2000)) break;
                 }
             } else {
-                std::printf("Another Spotify Radio helper owns the audio route.\n");
+                std::printf("Another TheBigRadVIo helper owns the audio route.\n");
                 session.alive(INFINITE);
             }
             if (owner) CloseHandle(owner);

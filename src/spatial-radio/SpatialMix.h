@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace spotify_radio {
+namespace bigradvio {
 struct Position { float x, y, z; };
 struct StereoGain { float left, right; };
 

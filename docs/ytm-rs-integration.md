@@ -1,10 +1,10 @@
 # ytm-rs source integration
 
-Spotify Radio can use [ytm-rs](https://github.com/grapedjuice/ytm-rs) as an optional fourth source. The integration lives entirely in Spotify Radio: `ytm-rs`, upstream VODKA and the custom VODKA fork are not modified, and no `ytm-rs` code is bundled or rewritten.
+TheBigRadVIo can use [ytm-rs](https://github.com/grapedjuice/ytm-rs) as an optional fourth source. The integration lives entirely in TheBigRadVIo: `ytm-rs`, upstream VODKA and the custom VODKA fork are not modified, and no `ytm-rs` code is bundled or rewritten.
 
 ## Configuration
 
-- Set `[Source] Mode=ytmrs` in `SpotifyRadio.ini`. The alias `ytm-rs` is also accepted.
+- Set `[Source] Mode=ytmrs` in `TheBigRadVIo.ini`. The alias `ytm-rs` is also accepted.
 - The graphical installer lists **ytm-rs** after **Spotify**, **Local music** and **YTMDesktop**.
 - `ytm-rs` uses the **YT Music Radio** station name and the existing `YTMusicRadio.rgb` artwork.
 - Source-specific preferences live in `[YTMRs]`:
@@ -24,7 +24,7 @@ Spotify Radio can use [ytm-rs](https://github.com/grapedjuice/ytm-rs) as an opti
 ## Metadata and transport
 
 - Metadata and playback controls come from the Windows System Media Transport Controls (GSMTC) session whose app ID is `ytm-rs.exe` (a full path ending in `ytm-rs.exe` is also accepted).
-- When GSMTC metadata is unavailable or stale, Spotify Radio reads the `ytm-rs` window title:
+- When GSMTC metadata is unavailable or stale, TheBigRadVIo reads the `ytm-rs` window title:
   - `Title - Artist` when both are present.
   - `Title` when the artist is empty.
   - `YT Music` while idle or stopped and is ignored.
@@ -36,7 +36,7 @@ Spotify Radio can use [ytm-rs](https://github.com/grapedjuice/ytm-rs) as an opti
 
 - `build.cmd --verify-audio` covers source matching, installer INI handling, volume parity and station names, including `ytmrs`.
 - `node tools/verify-setup.mjs` covers installer source selection, artwork switching, `[YTMRs]` preferences, the `ytm-rs` alias and status output.
-- `SpotifyRadioMetadata.exe --self-test` covers the `ytm-rs.exe` session matching and window-title parsing.
+- `TheBigRadVIoMetadata.exe --self-test` covers the `ytm-rs.exe` session matching and window-title parsing.
 - A live SMTC probe of `ytm-rs.exe` confirmed the session app ID, title/artist/album metadata, timeline, transport capabilities and the window-title formats described above. In-game validation in VODKA remains a separate manual step.
 
 ## VODKA compatibility
@@ -44,6 +44,6 @@ Spotify Radio can use [ytm-rs](https://github.com/grapedjuice/ytm-rs) as an opti
 The integration is compatible with both VODKA trees:
 
 - Upstream VODKA (`vodka-main.zip`).
-- The custom VODKA v0.7.5 gyro-weather fork (`vodka-custom-v0.7.5-gyro-weather.zip`), which differs in gyro, weather, rain, settings, launcher, localization and process-environment handling. Those areas are outside Spotify Radio.
+- The custom VODKA v0.7.5 gyro-weather fork (`vodka-custom-v0.7.5-gyro-weather.zip`), which differs in gyro, weather, rain, settings, launcher, localization and process-environment handling. Those areas are outside TheBigRadVIo.
 
-The mod loader, radio-wheel and runner interfaces used by Spotify Radio are the same in both VODKA trees, so no source or configuration divergence is required.
+The mod loader, radio-wheel and runner interfaces used by TheBigRadVIo are the same in both VODKA trees, so no source or configuration divergence is required.

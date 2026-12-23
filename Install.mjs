@@ -11,20 +11,36 @@ const packageRoot = path.dirname(fileURLToPath(import.meta.url));
 import { SetupTransaction, assertUnredirectedPaths, withLock, readJson, writeJson, digest as hash, exists, check as assert } from './tools/setup-transaction.mjs';
 
 const legacyPlugin = 'SpotifyRadioTrial.dll';
-const plugin = 'zSpotifyRadioTrial.dll';
-const helpers = ['SpotifySpatialAudio.exe', 'SpotifyRadioMetadata.exe'];
-const visePlugin = 'SpotifyRadioVise.asi';
-const config = 'SpotifyRadio.ini';
+// File names from before 2.2.0, when the mod was called Spotify Radio. adoptLegacy renames them.
+const legacyNames = Object.freeze({
+    manifest: 'SpotifyRadio-install.json', config: 'SpotifyRadio.ini', owners: 'SpotifyRadio-game.json', backup: '.spotify-radio-original',
+    unfinished: ['SpotifyRadio-pending-game.json', 'SpotifyRadio-transaction.json'], gameUnfinished: 'SpotifyRadio-game-transaction.json',
+    lock: 'SpotifyRadio-setup-lock.sqlite',
+    processes: ['SpotifySpatialAudio', 'SpotifyRadioMetadata'],
+    mods: {
+        'zSpotifyRadioTrial.dll': 'zTheBigRadVIo.dll', 'SpotifyRadioVise.asi': 'TheBigRadVIoVise.asi',
+        'SpotifySpatialAudio.exe': 'TheBigRadVIoAudio.exe', 'SpotifyRadioMetadata.exe': 'TheBigRadVIoMetadata.exe',
+        'SpotifyRadio.ini': 'TheBigRadVIo.ini', 'SpotifyMixerRecovery.ini': 'TheBigRadVIoMixerRecovery.ini',
+        'SpotifyAudioRouteRecovery.ini': 'TheBigRadVIoRouteRecovery.ini', 'SpotifyRadioLogo.txt': 'TheBigRadVIoLogo.txt',
+        'SpotifyRadioUpdate.txt': 'TheBigRadVIoUpdate.txt', 'SpotifyRadioDesktop.log': 'TheBigRadVIoDesktop.log',
+        'SpotifySpatialAudio.log': 'TheBigRadVIoAudio.log',
+    },
+});
+const legacyBinaries = ['zSpotifyRadioTrial.dll', 'SpotifyRadioVise.asi', 'SpotifySpatialAudio.exe', 'SpotifyRadioMetadata.exe'];
+const plugin = 'zTheBigRadVIo.dll';
+const helpers = ['TheBigRadVIoAudio.exe', 'TheBigRadVIoMetadata.exe'];
+const visePlugin = 'TheBigRadVIoVise.asi';
+const config = 'TheBigRadVIo.ini';
 const legacyYtmFiles = ['zYTMusicRadioTrial.dll', 'YTMusicSpatialAudio.exe', 'YTMusicRadioMetadata.exe', 'YTMusicRadio.ini'];
-const mixerJournal = 'SpotifyMixerRecovery.ini';
+const mixerJournal = 'TheBigRadVIoMixerRecovery.ini';
 const iniBackupPrefix = 'Destination INI backup: ';
-const logs = ['SpotifyRadioDesktop.log', 'SpotifySpatialAudio.log'];
+const logs = ['TheBigRadVIoDesktop.log', 'TheBigRadVIoAudio.log'];
 const stationTexture = 'data/ttdb/ui/ttdb_ui.ttpf';
 const stationArtwork = {
     previous: '913340f6b74602446485e6237b02117a074008d1586bc837184d1ed1bfdfc779',
     current: '979f75acce4dc7c46065b3e819d44b44b6041496deb885fdf8ec368a8fe5d512',
 };
-const artworkFiles = Object.freeze({app: 'SpotifyRadio.rgb', ytmdesktop: 'YTMusicRadio.rgb', ytmrs: 'YTMusicRadio.rgb', folder: 'LocalMusicRadio.rgb'});
+const artworkFiles = Object.freeze({app: 'SpotifyStation.rgb', ytmdesktop: 'YTMusicRadio.rgb', ytmrs: 'YTMusicRadio.rgb', folder: 'LocalMusicRadio.rgb'});
 const artworkMode = mode => Object.hasOwn(artworkFiles, mode) ? mode : 'app';
 const artworkDeferred = 'The source was saved. The shared game artwork was kept because other runners may use it.';
 const artworkChanged = 'Updated the station artwork and preserved the original backup.';
@@ -45,8 +61,8 @@ function requireStopped(root) {
         '  if ($image) {',
         '    try {',
         '      $directory = [IO.Path]::GetDirectoryName($image)',
-        '      if ([string]$_.Id -ne $env:SPOTIFY_RADIO_INSTALLER_PID -and ($directory -eq $env:SPOTIFY_RADIO_RUNNER_ROOT -or',
-        '          $directory -eq (Join-Path $env:SPOTIFY_RADIO_RUNNER_ROOT "bin"))) { "spotify-radio-selected-runner" }',
+        '      if ([string]$_.Id -ne $env:BIGRADVIO_INSTALLER_PID -and ($directory -eq $env:BIGRADVIO_RUNNER_ROOT -or',
+        '          $directory -eq (Join-Path $env:BIGRADVIO_RUNNER_ROOT "bin"))) { "thebigradvio-selected-runner" }',
         '      ([Diagnostics.FileVersionInfo]::GetVersionInfo($image)).OriginalFilename -replace "[.]exe$", ""',
         '      if ((Get-Item -LiteralPath $image -ErrorAction SilentlyContinue).Length -eq 26645504 -and',
         '          (Get-FileHash -LiteralPath $image -Algorithm SHA256 -ErrorAction SilentlyContinue).Hash -eq',
@@ -56,11 +72,12 @@ function requireStopped(root) {
         '}',
     ].join('\n');
     const list = spawnSync(path.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-NonInteractive', '-Command',
-        identify], {encoding: 'utf8', windowsHide: true, env: {...process.env, SPOTIFY_RADIO_RUNNER_ROOT: root}});
+        identify], {encoding: 'utf8', windowsHide: true, env: {...process.env, BIGRADVIO_RUNNER_ROOT: root}});
     assert(list.status === 0, 'Unable to check running programs.');
     const active = list.stdout.split(/\r?\n/).map(name => name.trim()).filter(name =>
-        /^(?:larp(?!gpufixer$)\S*|vodka\S*|tequila(?!-mods$)\S*|game_scarlett\S*|SpotifySpatialAudio|SpotifyRadioMetadata|spotify-radio-selected-runner)$/i.test(name));
-    assert(!active.length, 'Setup stopped before making changes. Close the game runner and wait for the Spotify Radio helpers to exit. ' +
+        /^(?:larp(?!gpufixer$)\S*|vodka\S*|tequila(?!-mods$)\S*|game_scarlett\S*|TheBigRadVIoAudio|TheBigRadVIoMetadata|thebigradvio-selected-runner)$/i.test(name) ||
+        legacyNames.processes.includes(name));
+    assert(!active.length, 'Setup stopped before making changes. Close the game runner and wait for the TheBigRadVIo helpers to exit. ' +
         'Keep Spotify desktop open for the audio command. Running: ' + [...new Set(active)].join(', ') + '.');
 }
 
@@ -87,12 +104,22 @@ function prepareName(original, stage) {
     } finally { fs.closeSync(out); }
 }
 
-const ownerFile = game => path.join(game, 'SpotifyRadio-game.json');
-const pendingFile = root => path.join(root, 'SpotifyRadio-pending-game.json');
+const ownerFile = game => path.join(game, 'TheBigRadVIo-game.json');
+const pendingFile = root => path.join(root, 'TheBigRadVIo-pending-game.json');
 const key = filename => filename.toLowerCase();
-const readGamePath = root => {
-    const file = path.join(root, 'game-dir.txt');
-    return exists(file) ? fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '').trim() : '';
+// Where the runner's own settings say the game is: game-dir.txt, VODKA's launcher-config.json or Larp More Better's lmb.toml.
+export const readGamePath = root => {
+    const read = name => {
+        try { return fs.readFileSync(path.join(root, name), 'utf8').replace(/^\uFEFF/, ''); } catch { return ''; }
+    };
+    const listed = read('game-dir.txt').trim();
+    if (listed) return listed;
+    const candidates = [];
+    try { candidates.push(JSON.parse(read('launcher-config.json')).paths?.gameDir); } catch { /* Not a VODKA launcher file. */ }
+    const toml = /^\s*game_dir\s*=\s*(?:"((?:[^"\\]|\\.)*)"|'([^']*)')/m.exec(read('lmb.toml'));
+    if (toml) candidates.push(toml[2] ?? toml[1].replace(/\\(.)/g, '$1'));
+    return candidates.find(folder => typeof folder === 'string' && path.isAbsolute(folder) &&
+        exists(path.join(folder, 'data.rpf'))) ?? '';
 };
 const nameFor = loader => loader === 'vise' ? visePlugin : plugin;
 
@@ -147,15 +174,76 @@ function installations(root) {
     }, allowed: [...vice, ...vise].map(location => location.mods)};
 }
 
+function renamedManifest(manifest) {
+    const mods = Object.fromEntries(Object.entries(manifest.mods ?? {}).map(([name, sha]) => [legacyNames.mods[name] ?? name, sha]));
+    return {...manifest, mods};
+}
+
+// Gives an installation from before 2.2.0 the new file names, in the runner and in the game folder. Every step can be
+// repeated, so an interrupted upgrade continues the next time. Returns what puts the old names back.
+export function adoptLegacy(layout, game) {
+    const {root, legacy, mods, journal} = layout;
+    const targets = game ? resources.map(([name]) => path.join(game, ...name.split('/'))) : [];
+    const moves = [
+        ...(legacy ? Object.entries(legacyNames.mods).map(([from, to]) => [path.join(mods, from), path.join(mods, to)]) : []),
+        ...targets.map(file => [file + legacyNames.backup, file + '.thebigradvio-original']),
+        ...(game ? [[path.join(game, legacyNames.owners), ownerFile(game)],
+            [path.join(game, 'SpotifyRadio-logo-pending.json'), path.join(game, 'TheBigRadVIo-logo-pending.json')]] : []),
+    ].filter(([from]) => exists(from));
+    if (!moves.length && !legacy) return () => {};
+    const unfinished = [...legacyNames.unfinished.map(name => path.join(root, name)),
+        ...(game ? [path.join(game, legacyNames.gameUnfinished)] : [])].find(exists);
+    assert(!unfinished, 'A setup operation of the older version was interrupted. Open the older installer (2.1.0) once to finish it, then run this one again: ' + unfinished);
+    assertUnredirectedPaths([...moves.flat(), ...(legacy ? [legacy, journal] : [])]);
+    for (const [from, to] of moves) assert(!exists(to) || to.endsWith('.log'), 'Both the old and the new file exist. Remove one of them: ' + from + ' and ' + to);
+    const done = [];
+    const undo = () => {
+        for (const [from, to] of done.reverse()) if (exists(to) && !exists(from)) fs.renameSync(to, from);
+        if (legacy && exists(legacy) && exists(journal)) fs.unlinkSync(journal);
+    };
+    try {
+        for (const [from, to] of moves) {
+            if (exists(to)) fs.unlinkSync(to); // an old log
+            fs.renameSync(from, to);
+            done.push([from, to]);
+        }
+        if (legacy) writeJson(journal, layout.manifest);
+    } catch (error) { undo(); throw error; }
+    return undo;
+}
+
+// Runs a setup action on an installation of any version.
+export async function upgradeSetup(action, layout, game, options) {
+    const undo = adoptLegacy(layout, game);
+    let result;
+    try { result = await runSetup(action, layout.legacy ? {...installationLayout(layout.root), legacy: null} : layout, game, options); }
+    catch (error) {
+        // A committed transaction is finished by the next run, under the new names.
+        const started = [path.join(layout.root, 'TheBigRadVIo-transaction.json'), ...(game ? [path.join(game, 'TheBigRadVIo-game-transaction.json')] : [])];
+        if (!started.some(exists)) undo();
+        throw error;
+    }
+    const stale = ['', 'bin'].map(folder => path.join(layout.root, folder, legacyNames.manifest)).filter(exists);
+    if (stale.length) {
+        for (const file of stale) fs.unlinkSync(file);
+        for (const folder of [layout.root, ...(game ? [game] : [])])
+            try { fs.rmSync(path.join(folder, legacyNames.lock), {force: true}); } catch { /* Still open in the older installer. */ }
+    }
+    return result;
+}
+
 export function installationLayout(argument) {
     const selected = fs.realpathSync(argument);
     const root = path.basename(selected).toLowerCase() === 'bin' ? path.dirname(selected) : selected;
     const options = installations(root);
-    const journals = ['', 'bin'].map(folder => path.join(root, folder, 'SpotifyRadio-install.json'));
+    const journals = ['', 'bin'].map(folder => path.join(root, folder, 'TheBigRadVIo-install.json'));
     const found = [...new Set(journals)].filter(exists);
-    assert(found.length <= 1, 'Multiple Spotify Radio installation manifests found.');
-    const journal = found[0] ?? journals[0];
-    const manifest = found.length ? readJson(journal) : null;
+    assert(found.length <= 1, 'Multiple TheBigRadVIo installation manifests found.');
+    const older = found.length ? [] : ['', 'bin'].map(folder => path.join(root, folder, legacyNames.manifest)).filter(exists);
+    assert(older.length <= 1, 'Multiple installation manifests of the older version found.');
+    const legacy = older[0] ?? null;
+    const journal = found[0] ?? (legacy ? path.join(path.dirname(legacy), 'TheBigRadVIo-install.json') : journals[0]);
+    const manifest = found.length ? readJson(journal) : legacy ? renamedManifest(readJson(legacy)) : null;
     const available = Object.keys(options.loaders).filter(loader => options.loaders[loader].available);
     const loader = manifest ? manifest.loader ?? 'vicehook' : available.length === 1 ? available[0] : null;
     assert(!manifest || Object.hasOwn(options.loaders, loader), 'Unknown mod loader in the installation manifest.');
@@ -171,7 +259,7 @@ export function installationLayout(argument) {
     assert(!marker || (typeof pending === 'string' && path.isAbsolute(pending)), 'Invalid runner recovery marker.');
     const legacyYtm = [...new Set(options.allowed.flatMap(folder => legacyYtmFiles
         .filter(name => exists(path.join(folder, name))).map(name => path.join(folder, name))))];
-    return {root, options, mods: installedMods, journal, manifest, loader, available,
+    return {root, options, mods: installedMods, journal, manifest, legacy, loader, available,
         viceHook: options.loaders.vicehook.available, vise: options.loaders.vise.available, pending, legacyYtm};
 }
 
@@ -222,7 +310,7 @@ async function stageMigratedConfig(transaction, from, to, hashes, preparations, 
     return {backup, verify() {
         const currentHash = file => exists(file) ? hashText(fs.readFileSync(transaction.file(file))) : null;
         assert(currentHash(source) === sourceHash && currentHash(destination) === destinationHash,
-            'SpotifyRadio.ini changed while preparing the loader migration. Try again.');
+            'TheBigRadVIo.ini changed while preparing the loader migration. Try again.');
         if (backup) assert(!exists(backup), 'The destination INI backup path already exists. Try again.');
     }};
 }
@@ -231,10 +319,10 @@ function verifyLayout(layout) {
     const {root, mods, options} = layout;
     for (const folder of options.allowed) {
         if (key(folder) === key(mods) || !exists(folder)) continue;
-        for (const file of [legacyPlugin, plugin, visePlugin])
-            assert(!exists(path.join(folder, file)), 'Another loader contains Spotify Radio: ' + folder);
+        for (const file of [legacyPlugin, plugin, visePlugin, ...legacyBinaries.slice(0, 2)])
+            assert(!exists(path.join(folder, file)), 'Another loader contains TheBigRadVIo: ' + folder);
     }
-    assert(!exists(path.join(mods, 'SpotifyAudioRouteRecovery.ini')), 'Restore the pending media output route before continuing.');
+    assert(!exists(path.join(mods, 'TheBigRadVIoRouteRecovery.ini')), 'Restore the pending media output route before continuing.');
     if (exists(mods)) assert(key(fs.realpathSync(mods)) === key(mods), 'Redirected mods folder in ' + root);
 }
 
@@ -243,7 +331,7 @@ function verifyLayout(layout) {
 function restorePlayerVolume(mods, payload, runHelper) {
     const journal = path.join(mods, mixerJournal);
     if (!exists(journal)) return;
-    runHelper(path.join(payload, 'mods', 'SpotifySpatialAudio.exe'), mods);
+    runHelper(path.join(payload, 'mods', 'TheBigRadVIoAudio.exe'), mods);
     assert(!exists(journal), 'Your music player is still turned down in the Windows Volume Mixer. Open the player, play a song ' +
         'and run setup again so its volume can be restored. If you already raised it yourself, delete ' + journal);
 }
@@ -254,7 +342,7 @@ const runVolumeHelper = (helper, mods) => spawnSync(helper, ['--restore-player-v
 // and the manifests, this file names both hashes (LogoPatch in RadioExtras.cs) and the record is completed here.
 async function finishPendingLogo(layout, game) {
     if (!game) return;
-    const pending = path.join(game, 'SpotifyRadio-logo-pending.json');
+    const pending = path.join(game, 'TheBigRadVIo-logo-pending.json');
     if (!exists(pending)) return;
     const sharedFile = ownerFile(game);
     assertUnredirectedPaths([pending, sharedFile, layout.journal]);
@@ -275,12 +363,12 @@ async function finishPendingLogo(layout, game) {
 function gameFiles(game, resourceList) {
     return resourceList.map(([name, original]) => ({
         name, original, file: path.join(game, ...name.split('/')),
-        backup: path.join(game, ...name.split('/')) + '.spotify-radio-original',
+        backup: path.join(game, ...name.split('/')) + '.thebigradvio-original',
     }));
 }
 
 export function recoveryPolicy(layout, game, resourceList = resources) {
-    const managed = ['', 'bin'].map(folder => path.join(layout.root, folder, 'SpotifyRadio-install.json'));
+    const managed = ['', 'bin'].map(folder => path.join(layout.root, folder, 'TheBigRadVIo-install.json'));
     const inis = layout.options.allowed.map(folder => path.join(folder, config));
     managed.push(...layout.options.allowed.flatMap(folder =>
         [legacyPlugin, plugin, visePlugin, config, ...helpers, ...logs].map(name => path.join(folder, name))));
@@ -376,11 +464,11 @@ async function verifiedFiles(mods, manifest, names, action) {
         const actual = await hash(file);
         // The earlier local audio fix replaced only the helper. Recognize that
         // exact, verified transition so this update can reconcile the manifest.
-        const previousAudioFix = name === 'SpotifySpatialAudio.exe' &&
+        const previousAudioFix = name === 'TheBigRadVIoAudio.exe' &&
             manifest.mods[name] === '3fa068b16e490aeb9b4044fc026cd302df7e833413dbe41b388f9034f9c855fd' &&
             actual === 'ae5d76dd059899f5947237d845879bb20fd687ada3d1c4de6fb382c0b1d31520';
         assert(actual === manifest.mods[name] || (action === 'update' && previousAudioFix),
-            'Installed file was changed: ' + name + (previousAudioFix ? '. Update Spotify Radio first.' : ''));
+            'Installed file was changed: ' + name + (previousAudioFix ? '. Update TheBigRadVIo first.' : ''));
         checked[name] = actual;
     }
     return checked;
@@ -399,7 +487,7 @@ export async function runSetup(action, layout, game, {
     const {root, mods, journal, manifest} = layout;
     const loader = action === 'uninstall' ? layout.loader : selectLoader(layout, requestedLoader);
     if (action !== 'uninstall' && layout.legacyYtm?.length)
-        throw new Error('A standalone YTMDesktop Spotify Radio variant is present: ' + layout.legacyYtm.join(', ') +
+        throw new Error('A standalone YTMDesktop TheBigRadVIo variant is present: ' + layout.legacyYtm.join(', ') +
             '. Close the runner and remove that variant with its original installer before installing the unified edition.');
     const destination = layout.options.loaders[loader];
     const sameLoader = Boolean(manifest && loader === layout.loader);
@@ -414,8 +502,8 @@ export async function runSetup(action, layout, game, {
     const pluginName = nameFor(loader);
     const installedPlugin = manifest?.mods?.[legacyPlugin] ? legacyPlugin : nameFor(layout.loader);
     verifyLayout(manifest ? layout : {...layout, mods: targetMods});
-    if (action === 'install') assert(!manifest, 'Spotify Radio is already installed here.');
-    else assert(manifest, 'No managed Spotify Radio installation found.');
+    if (action === 'install') assert(!manifest, 'TheBigRadVIo is already installed here.');
+    else assert(manifest, 'No managed TheBigRadVIo installation found.');
     if (action === 'uninstall' || !sameLoader && manifest) restorePlayerVolume(mods, payload, runHelper);
     await finishPendingLogo(layout, game);
     const targets = game ? gameFiles(game, resourceList) : [];
@@ -457,12 +545,12 @@ export async function runSetup(action, layout, game, {
             await refreshArtwork(patched);
         } else {
             for (const item of targets) {
-                assert(!exists(item.backup), 'An unregistered Spotify Radio backup already exists: ' + item.backup);
+                assert(!exists(item.backup), 'An unregistered TheBigRadVIo backup already exists: ' + item.backup);
                 assert(await hash(item.file) === item.original, 'Unsupported or modified game resource: ' + item.file);
             }
         }
-        for (const name of [legacyPlugin, plugin, visePlugin, ...helpers, ...logs])
-            assert(!exists(path.join(targetMods, name)), 'Previous Spotify Radio file in mods: ' + name);
+        for (const name of [legacyPlugin, plugin, visePlugin, ...helpers, ...logs, ...legacyBinaries])
+            assert(!exists(path.join(targetMods, name)), 'Previous TheBigRadVIo file in mods: ' + name);
         if (!exists(targetMods)) fs.mkdirSync(targetMods);
         const hashes = {};
         if (!shared) {
@@ -492,7 +580,7 @@ export async function runSetup(action, layout, game, {
             await stageJson(transaction, runnerStage, journal, state);
             for (const prepare of preparations) await prepare();
         }, beforeCommit);
-        return 'Installed Spotify Radio.' + artworkMessage +
+        return 'Installed TheBigRadVIo.' + artworkMessage +
             (appliedMode !== 'app' ? '\n' + artworkDeferred : '');
     }
     const owners = shared?.owners ?? [];
@@ -513,11 +601,11 @@ export async function runSetup(action, layout, game, {
         const replaced = {...manifest, loader, modsFolder: relativeMods(root, targetMods), mods: {...manifest.mods}};
         delete replaced.mods[installedPlugin];
         for (const file of [legacyPlugin, plugin, visePlugin])
-            if (file !== installedPlugin) assert(!exists(path.join(mods, file)), 'Another Spotify Radio adapter already exists: ' + file);
+            if (file !== installedPlugin) assert(!exists(path.join(mods, file)), 'Another TheBigRadVIo adapter already exists: ' + file);
         if (migrating) {
             assert(nativeFolder(targetMods), 'Redirected destination mods folder: ' + targetMods);
-            for (const file of [...helpers, 'SpotifyAudioRouteRecovery.ini'])
-                assert(!exists(path.join(targetMods, file)), 'Destination already contains a Spotify Radio file: ' + file);
+            for (const file of [...helpers, 'TheBigRadVIoRouteRecovery.ini'])
+                assert(!exists(path.join(targetMods, file)), 'Destination already contains a TheBigRadVIo file: ' + file);
             if (!exists(targetMods)) fs.mkdirSync(targetMods);
         }
         for (const [name, sha] of Object.entries(old)) {
@@ -585,9 +673,9 @@ export async function runSetup(action, layout, game, {
             beforeCommit();
             iniMigration?.verify();
             if (switchArtwork) assert(fs.readFileSync(sourceIni).equals(savedSource.original),
-                'SpotifyRadio.ini changed while preparing the station artwork. Try again.');
+                'TheBigRadVIo.ini changed while preparing the station artwork. Try again.');
         });
-        const updated = migrating ? 'Changed the mod loader and preserved your settings.' : 'Updated Spotify Radio and preserved your settings.';
+        const updated = migrating ? 'Changed the mod loader and preserved your settings.' : 'Updated TheBigRadVIo and preserved your settings.';
         const registration = recoveringOwners
             ? '\nRecovered this runner registration. Shared resources and backups were kept because other owners may exist.' : '';
         const backup = iniMigration?.backup ? '\n' + iniBackupPrefix + iniMigration.backup : '';
@@ -677,14 +765,14 @@ function readMusicSettings(bytes) {
     const result = spawnSync(path.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
         ['-NoProfile', '-NonInteractive', '-Command', decode],
         {input: bytes.toString('base64'), encoding: 'ascii', windowsHide: true, maxBuffer: Math.max(65536, 4 * bytes.length)});
-    assert(result.status === 0 && result.stdout, 'Could not read the existing SpotifyRadio.ini encoding. Settings were preserved.');
+    assert(result.status === 0 && result.stdout, 'Could not read the existing TheBigRadVIo.ini encoding. Settings were preserved.');
     return Buffer.from(result.stdout, 'base64').toString('utf16le');
 }
 
 function readSourceSettings(ini) {
     const original = fs.readFileSync(ini);
     const contents = readMusicSettings(original);
-    assert(!contents.includes('\u0000'), 'Could not read the existing SpotifyRadio.ini encoding. Settings were preserved.');
+    assert(!contents.includes('\u0000'), 'Could not read the existing TheBigRadVIo.ini encoding. Settings were preserved.');
     const eol = contents.includes('\r\n') ? '\r\n' : '\n';
     const lines = contents.split(/\r?\n/);
     const start = lines.findIndex(line => /^\s*\[Source\]\s*$/i.test(line));
@@ -716,7 +804,7 @@ export async function configureSource(layout, mode, folder, beforeCommit = () =>
     reportArtwork = () => {},
 } = {}) {
     assert(!layout.pending, 'Recover the previous setup operation first.');
-    assert(layout.manifest, 'Install Spotify Radio first.');
+    assert(layout.manifest, 'Install TheBigRadVIo first.');
     assert(mode === 'app' || mode === 'folder' || mode === 'ytmdesktop' || mode === 'ytmrs',
         'Choose Spotify, local music, YTMDesktop or ytm-rs.');
     assert(folder == null || mode === 'folder', 'A music folder can only be selected in local music mode.');
@@ -791,7 +879,7 @@ export async function configureSource(layout, mode, folder, beforeCommit = () =>
         }
     }, () => {
         beforeCommit();
-        assert(fs.readFileSync(ini).equals(original), 'SpotifyRadio.ini changed while saving. Try again.');
+        assert(fs.readFileSync(ini).equals(original), 'TheBigRadVIo.ini changed while saving. Try again.');
     });
     if (switchArtwork) reportArtwork(artworkChanged);
     return selected;
@@ -809,7 +897,7 @@ const ytmPreferenceSources = Object.freeze({
 
 export async function configureYtmPreferences(layout, autoplay, popups, beforeCommit = () => requireStopped(layout.root), masterVolume = null) {
     assert(!layout.pending, 'Recover the previous setup operation first.');
-    assert(layout.manifest, 'Install Spotify Radio first.');
+    assert(layout.manifest, 'Install TheBigRadVIo first.');
     verifyLayout(layout);
     const ini = path.join(layout.mods, config);
     const settings = readSourceSettings(ini);
@@ -842,7 +930,7 @@ export async function configureYtmPreferences(layout, autoplay, popups, beforeCo
     transaction.move(stage, ini, hashText(updated));
     await transaction.execute(() => fs.writeFileSync(stage, updated, {flag: 'wx'}), () => {
         beforeCommit();
-        assert(fs.readFileSync(ini).equals(original), `SpotifyRadio.ini changed while saving ${source.name} preferences.`);
+        assert(fs.readFileSync(ini).equals(original), `TheBigRadVIo.ini changed while saving ${source.name} preferences.`);
     });
 }
 
@@ -873,7 +961,7 @@ async function main() {
     const {root, mods, journal, manifest, loader, viceHook, vise, pending} = layout;
     if (action === 'status') {
         let sourceMode = 'app', musicFolder = null, ytmAutoplay = false, ytmPopups = false, ytmMasterVolume = 100;
-        const ini = path.join(mods, config);
+        const ini = path.join(mods, layout.legacy ? legacyNames.config : config);
         if (manifest && exists(ini)) {
             try {
                 const settings = readSourceSettings(ini);
@@ -897,7 +985,7 @@ async function main() {
         }
         let artworkOwnershipIncomplete = false;
         if (manifest?.game && path.isAbsolute(manifest.game)) {
-            const file = ownerFile(manifest.game);
+            const file = exists(ownerFile(manifest.game)) ? ownerFile(manifest.game) : path.join(manifest.game, legacyNames.owners);
             try {
                 assertUnredirectedPaths([file]);
                 if (exists(file)) {
@@ -906,12 +994,12 @@ async function main() {
                 }
             } catch { /* The mutation commands verify ownership under the game lock. */ }
         }
-        console.log(JSON.stringify({root, mods, loader, viceHook, vise, installed: Boolean(manifest), legacyYtm: layout.legacyYtm,
+        console.log(JSON.stringify({root, mods, loader, legacy: Boolean(layout.legacy), viceHook, vise, installed: Boolean(manifest), legacyYtm: layout.legacyYtm,
             loaders: layout.options.loaders, installedLoaderAvailable: Boolean(manifest && loaderAvailableAt(layout, loader, mods)),
             game: pending || manifest?.game || readGamePath(root),
             sourceMode, musicFolder, ytmAutoplay, ytmPopups, ytmMasterVolume,
             artworkMode: artworkMode(manifest?.artworkMode), artworkOwnershipIncomplete,
-            pending: Boolean(pending || exists(path.join(root, 'SpotifyRadio-transaction.json')))}));
+            pending: Boolean(pending || exists(path.join(root, 'TheBigRadVIo-transaction.json')))}));
         return;
     }
     if (action === 'diagnose') {
@@ -931,13 +1019,14 @@ async function main() {
     console.log('@stage:checks');
     const reportRecoveredIniBackup = plan => {
         for (const {to} of plan.moves)
-            if (/^SpotifyRadio\.ini\.backup-[0-9a-f-]{36}\.bak$/.test(path.basename(to))) console.log(iniBackupPrefix + to);
+            if (/^TheBigRadVIo\.ini\.backup-[0-9a-f-]{36}\.bak$/.test(path.basename(to))) console.log(iniBackupPrefix + to);
     };
     await withLock(root, async () => {
         if (await SetupTransaction.recover(root, null, recoveryPolicy(layout, null), reportRecoveredIniBackup))
             console.log('Recovered the previous runner transaction.');
         const current = installationLayout(root);
         const sourceChange = action === 'folder' || action === 'source';
+        assert(!current.legacy || ['update', 'uninstall', 'recover'].includes(action), 'This runner has an older version. Click Update first.');
         if (action === 'ytm-options') {
             await configureYtmOptions(current, gameArg);
             console.log(`${readSourceSettings(path.join(current.mods, config)).mode === 'ytmrs' ? 'ytm-rs' : 'YTMDesktop'} preferences saved.`);
@@ -947,17 +1036,17 @@ async function main() {
             (!sourceChange && (gameArg || readGamePath(root)));
         if (action === 'audio' || action === 'verify-audio') {
             assert(!current.pending, 'Recover the previous setup operation first.');
-            assert(current.manifest, 'Install Spotify Radio first.');
-            const helper = path.join(current.mods, 'SpotifySpatialAudio.exe');
-            assert(await hash(helper) === current.manifest.mods['SpotifySpatialAudio.exe'], 'Installed audio helper was changed.');
+            assert(current.manifest, 'Install TheBigRadVIo first.');
+            const helper = path.join(current.mods, 'TheBigRadVIoAudio.exe');
+            assert(await hash(helper) === current.manifest.mods['TheBigRadVIoAudio.exe'], 'Installed audio helper was changed.');
             if (exists(path.join(packageRoot, 'audio-check.exe'))) {
                 const {runAudioCheck} = await audioTool();
                 console.log('@stage:audio');
                 const confirm = action === 'audio';
                 if (confirm) {
-                    const bundledHelper = path.join(packageRoot, 'mods', 'SpotifySpatialAudio.exe');
-                    assert(await hash(bundledHelper) === current.manifest.mods['SpotifySpatialAudio.exe'],
-                        'Update Spotify Radio before confirming the output with this installer.');
+                    const bundledHelper = path.join(packageRoot, 'mods', 'TheBigRadVIoAudio.exe');
+                    assert(await hash(bundledHelper) === current.manifest.mods['TheBigRadVIoAudio.exe'],
+                        'Update TheBigRadVIo before confirming the output with this installer.');
                 }
                 const result = runAudioCheck(packageRoot, current.mods, action === 'verify-audio' ? '--preview' : '--confirm');
                 if (result.stdout) console.log(result.stdout.trim());
@@ -967,7 +1056,7 @@ async function main() {
                     // helper's identity after confirming the route with the independent probe.
                     const output = spawnSync(helper, ['--repair-playback-output'], {windowsHide: true, timeout: 10000});
                     if (output.status !== 0) console.log('AudioCheck status=35 hr=00000000 played=0');
-                    assert(output.status === 0, output.error?.message ?? 'Could not reset the conflicting Spotify Radio playback output.');
+                    assert(output.status === 0, output.error?.message ?? 'Could not reset the conflicting TheBigRadVIo playback output.');
                 }
             } else {
                 assert(action === 'audio', 'The standalone audio preview is available in the graphical setup.');
@@ -1009,7 +1098,7 @@ async function main() {
                 return;
             }
             console.log('@stage:' + (action === 'uninstall' ? 'restore' : 'files'));
-            console.log(await runSetup(action, installationLayout(root), game, {requestedLoader, allowRecoveredArtwork}));
+            console.log(await upgradeSetup(action, installationLayout(root), game, {requestedLoader, allowRecoveredArtwork}));
         };
         if (game && key(root) !== key(game)) await withLock(game, operation);
         else await operation();

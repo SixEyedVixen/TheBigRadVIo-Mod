@@ -2,7 +2,7 @@
 // RadioControls.h  --  control presets for the radio wheel, optional "anytime" chords, and the exit button.
 //
 // Pad bindings come from a preset ([Controls] Preset=Standard, Classic or Custom); keyboard keys apply to every
-// preset. While the Spotify Radio wheel is open the keys work alone; Ctrl+Alt plus the same key works anytime the
+// preset. While the TheBigRadVIo wheel is open the keys work alone; Ctrl+Alt plus the same key works anytime the
 // station is playing. Pad chords with the wheel closed are opt-in ([Controls] AnytimeChords=1): hold the
 // modifier (View/Back, Share/Create) and press the action's button.
 #pragma once
@@ -28,8 +28,8 @@ enum class Preset { Standard, Classic, Custom };
 
 struct Context {
     bool focused = false;   // the game window is in front
-    bool wheel = false;     // the radio wheel is open on Spotify Radio
-    bool listening = false; // Spotify Radio is playing in the car or on a personal device
+    bool wheel = false;     // the radio wheel is open on TheBigRadVIo
+    bool listening = false; // TheBigRadVIo is playing in the car or on a personal device
     bool seated = false;
 };
 

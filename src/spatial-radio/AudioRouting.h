@@ -29,7 +29,7 @@ public:
         journal_ = settings;
         const auto filename = journal_.find_last_of(L"\\/");
         journal_.resize(filename == std::wstring::npos ? 0 : filename + 1);
-        journal_ += L"SpotifyAudioRouteRecovery.ini";
+        journal_ += L"TheBigRadVIoRouteRecovery.ini";
         const DWORD attributes = GetFileAttributesW(journal_.c_str());
         if (recover && attributes != INVALID_FILE_ATTRIBUTES) loadRecovery();
     }
@@ -92,7 +92,7 @@ public:
         if (!WritePrivateProfileStringW(section, L"ConfirmSilentEndpoint", L"0", settings) ||
             !WritePrivateProfileStringW(section, L"SilentEndpointId", state.observedAlternative.c_str(), settings) ||
             !WritePrivateProfileStringW(section, L"ConfirmSilentEndpoint", L"1", settings)) {
-            std::printf("Could not save the confirmed %ls output in SpotifyRadio.ini.\n", sourceLabel());
+            std::printf("Could not save the confirmed %ls output in TheBigRadVIo.ini.\n", sourceLabel());
             return false;
         }
         std::printf("Confirmed the alternate output used by %ls. The main Windows output was unchanged.\n", sourceLabel());

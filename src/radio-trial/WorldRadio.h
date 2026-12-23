@@ -224,7 +224,7 @@ public:
 
     // Stereo gain of the nearest traffic vehicle playing the station; zero when there is none.
     template<class ReadCamera>
-    spotify_radio::StereoGain update(const vehicle_position::Entity& ped, const vehicle_position::Entity& own,
+    bigradvio::StereoGain update(const vehicle_position::Entity& ped, const vehicle_position::Entity& own,
                                      uint32_t station, float range, ULONGLONG now, ReadCamera readCamera) {
         using namespace vehicle_position;
         if (!enabled_ || !ped) {
@@ -253,7 +253,7 @@ public:
         if (now >= nextCheck_) nextCheck_ = now + 500;
         const auto where = call<Vector>(coords, tracked_.a, tracked_.b, 1ull).xyz();
         const CameraFrame camera = readCamera();
-        return spotify_radio::spatialGain(where, here.xyz(), camera.position.xyz(), camera.right.xyz(), false, true, range);
+        return bigradvio::spatialGain(where, here.xyz(), camera.position.xyz(), camera.right.xyz(), false, true, range);
     }
 
 private:

@@ -1,5 +1,5 @@
-// FolderBridge.h  --  the shared memory between the folder player (SpotifySpatialAudio.exe) and the plugin.
-// "Local\\LarpRadioFolder-<game pid>", made by the helper. media.cpp reads it and writes cmd.
+// FolderBridge.h  --  the shared memory between the folder player (TheBigRadVIoAudio.exe) and the plugin.
+// "Local\\TheBigRadVIo-Folder-<game pid>", made by the helper. media.cpp reads it and writes cmd.
 #pragma once
 #include <windows.h>
 #include <cstdint>
@@ -7,7 +7,7 @@
 
 namespace folder_radio {
 
-// Shared with the plugin (media.cpp reads it, the card's buttons write cmd). "Local\LarpRadioFolder-<game pid>".
+// Shared with the plugin (media.cpp reads it, the card's buttons write cmd). "Local\TheBigRadVIo-Folder-<game pid>".
 constexpr uint32_t kMagic = 0x3146524c;  // "LRF1"
 constexpr LONG kPlay = 1, kPause = 2, kNext = 4, kPrev = 8;
 struct Bridge {

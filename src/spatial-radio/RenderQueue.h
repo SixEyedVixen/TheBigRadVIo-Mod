@@ -5,7 +5,7 @@
 // The capture format is fixed at 44.1 kHz. XAudio2 retains the PCM until
 // its FIFO releases that slot. Count frames as well as buffers, since a
 // WASAPI packet can contain more than one period.
-class SpotifyRenderQueue {
+class RenderQueue {
 public:
     static constexpr unsigned framesPer10ms = 441;
     static constexpr unsigned slotCount = 8;

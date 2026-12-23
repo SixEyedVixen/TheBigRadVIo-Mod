@@ -24,14 +24,14 @@ popd
 exit /b %BUILD_RESULT%
 
 :compile
-rc /nologo /fo SpotifyRadio.res /i "..\assets" "%SOURCES%\common\SpotifyRadio.rc" || exit /b 1
+rc /nologo /fo TheBigRadVIo.res /i "..\assets" "%SOURCES%\common\TheBigRadVIo.rc" || exit /b 1
 lib /nologo /machine:x64 "/def:%SOURCES%\radio-trial\ViceHook.def" /out:ViceHook.lib || exit /b 1
-cl /nologo /W4 /EHsc /std:c++17 /O2 /MT /LD "%SOURCES%\radio-trial\RadioTrial.cpp" ViceHook.lib /link /OUT:mods\zSpotifyRadioTrial.dll xinput.lib winmm.lib user32.lib || exit /b 1
-cl /nologo /W4 /EHsc /std:c++17 /O2 /MT /LD /DSPOTIFY_VISE "%SOURCES%\radio-trial\RadioTrial.cpp" "%SOURCES%\vise\ViseHost.cpp" /link /OUT:mods\SpotifyRadioVise.asi xinput.lib winmm.lib user32.lib || exit /b 1
+cl /nologo /W4 /EHsc /std:c++17 /O2 /MT /LD "%SOURCES%\radio-trial\RadioTrial.cpp" ViceHook.lib /link /OUT:mods\zTheBigRadVIo.dll xinput.lib winmm.lib user32.lib || exit /b 1
+cl /nologo /W4 /EHsc /std:c++17 /O2 /MT /LD /DSPOTIFY_VISE "%SOURCES%\radio-trial\RadioTrial.cpp" "%SOURCES%\vise\ViseHost.cpp" /link /OUT:mods\TheBigRadVIoVise.asi xinput.lib winmm.lib user32.lib || exit /b 1
 cl /nologo /c /O2 /MT /TC /w "%SOURCES%\third-party\stb_vorbis.c" /Fostb_vorbis.obj || exit /b 1
-cl /nologo /W4 /EHsc /std:c++17 /O2 /MT "%SOURCES%\spatial-radio\SpatialAudio.cpp" stb_vorbis.obj SpotifyRadio.res /link /OUT:mods\SpotifySpatialAudio.exe /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup xaudio2.lib mmdevapi.lib ole32.lib runtimeobject.lib mfplat.lib mfreadwrite.lib mfuuid.lib propsys.lib shell32.lib windowscodecs.lib uuid.lib gdi32.lib xinput.lib user32.lib || exit /b 1
-"%DOTNETFX%\csc.exe" /nologo /warnaserror /unsafe /target:winexe /optimize+ /platform:x64 /out:mods\SpotifyRadioMetadata.exe "/win32icon:..\assets\SpotifyRadio.ico" "/resource:..\assets\SpotifyRadio.png,SpotifyRadio.BrandArtwork" "/r:%WINMD%" "/r:%DOTNETFX%\System.Runtime.dll" "/r:%DOTNETFX%\System.Runtime.WindowsRuntime.dll" "/r:%DOTNETFX%\System.Runtime.InteropServices.WindowsRuntime.dll" /r:System.Windows.Forms.dll /r:System.Drawing.dll "%SOURCES%\radio-trial\MediaCard.cs" "%SOURCES%\radio-trial\RadioDesktop.cs" "%SOURCES%\radio-trial\RadioExtras.cs" "%SOURCES%\radio-trial\SettingsWindow.cs" "%SOURCES%\common\RunnerIdentity.cs" "%SOURCES%\common\Brand.cs" || exit /b 1
-copy /y "..\config\SpotifyRadio.ini" "mods\SpotifyRadio.ini" >nul || exit /b 1
+cl /nologo /W4 /EHsc /std:c++17 /O2 /MT "%SOURCES%\spatial-radio\SpatialAudio.cpp" stb_vorbis.obj TheBigRadVIo.res /link /OUT:mods\TheBigRadVIoAudio.exe /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup xaudio2.lib mmdevapi.lib ole32.lib runtimeobject.lib mfplat.lib mfreadwrite.lib mfuuid.lib propsys.lib shell32.lib windowscodecs.lib uuid.lib gdi32.lib xinput.lib user32.lib || exit /b 1
+"%DOTNETFX%\csc.exe" /nologo /warnaserror /unsafe /target:winexe /optimize+ /platform:x64 /out:mods\TheBigRadVIoMetadata.exe "/win32icon:..\assets\TheBigRadVIo.ico" "/resource:..\assets\TheBigRadVIo.png,TheBigRadVIo.BrandArtwork" "/r:%WINMD%" "/r:%DOTNETFX%\System.Runtime.dll" "/r:%DOTNETFX%\System.Runtime.WindowsRuntime.dll" "/r:%DOTNETFX%\System.Runtime.InteropServices.WindowsRuntime.dll" /r:System.Windows.Forms.dll /r:System.Drawing.dll "%SOURCES%\radio-trial\MediaCard.cs" "%SOURCES%\radio-trial\RadioDesktop.cs" "%SOURCES%\radio-trial\RadioExtras.cs" "%SOURCES%\radio-trial\SettingsWindow.cs" "%SOURCES%\radio-trial\WheelVolume.cs" "%SOURCES%\common\RunnerIdentity.cs" "%SOURCES%\common\Brand.cs" || exit /b 1
+copy /y "..\config\TheBigRadVIo.ini" "mods\TheBigRadVIo.ini" >nul || exit /b 1
 cl /nologo /EHsc /std:c++17 /O2 /MT "..\tools\verify-vise.cpp" /link /OUT:verify-vise.exe || exit /b 1
 verify-vise.exe || exit /b 1
 cl /nologo /W4 /EHsc /std:c++17 /O2 /MT "..\tools\verify-metadata.cpp" /link /OUT:verify-metadata.exe || exit /b 1
@@ -52,10 +52,10 @@ cl /nologo /W4 /EHsc /std:c++17 /O2 /MT "..\tools\verify-controls.cpp" /link /OU
     echo PadModifier=512
     echo PlayPausePad=4096
 ) > controls-custom.ini
-verify-controls.exe "%CD%\mods\SpotifyRadio.ini" "%CD%\controls-custom.ini" || exit /b 1
+verify-controls.exe "%CD%\mods\TheBigRadVIo.ini" "%CD%\controls-custom.ini" || exit /b 1
 cl /nologo /W4 /EHsc /std:c++17 /O2 /MT "..\tools\verify-features.cpp" /link /OUT:verify-features.exe || exit /b 1
 verify-features.exe || exit /b 1
-start "" /wait "mods\SpotifyRadioMetadata.exe" --self-test
+start "" /wait "mods\TheBigRadVIoMetadata.exe" --self-test
 if errorlevel 1 exit /b %ERRORLEVEL%
 if /i not "%~1"=="--verify-audio" exit /b 0
 cl /nologo /W4 /EHsc /std:c++17 /O2 /MT "..\tools\verify-local.cpp" stb_vorbis.obj /link /OUT:verify-local.exe xaudio2.lib mmdevapi.lib ole32.lib runtimeobject.lib mfplat.lib mfreadwrite.lib mfuuid.lib propsys.lib shell32.lib windowscodecs.lib uuid.lib gdi32.lib xinput.lib user32.lib || exit /b 1

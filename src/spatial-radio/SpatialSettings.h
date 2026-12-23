@@ -8,7 +8,7 @@
 #include "AudioSource.h"
 #include "ModuleDirectory.h"
 
-namespace spotify_radio {
+namespace bigradvio {
 inline float profileNumber(const wchar_t* file, const wchar_t* section, const wchar_t* key,
                            float fallback, float min, float max) {
     wchar_t raw[64]{};
@@ -73,19 +73,19 @@ struct SpatialSettings {
     static SpatialSettings load(HMODULE module = nullptr) {
         const auto directory = moduleDirectory(module);
         if (directory.empty()) return {};
-        const auto file = directory + L"SpotifyRadio.ini";
+        const auto file = directory + L"TheBigRadVIo.ini";
         return load(file.c_str(), AudioSource::load(file.c_str()).mode);
     }
 };
 
-// Notices edits to SpotifyRadio.ini (the settings window or a text editor) while audio plays. Checked once a second.
+// Notices edits to TheBigRadVIo.ini (the settings window or a text editor) while audio plays. Checked once a second.
 class SettingsWatch {
 public:
     SettingsWatch(std::wstring file, AudioSource::Mode mode) : file_(std::move(file)), mode_(mode) { stamp(stamp_); }
     explicit SettingsWatch(HMODULE module = nullptr) {
         const auto directory = moduleDirectory(module);
         if (directory.empty()) return;
-        file_ = directory + L"SpotifyRadio.ini";
+        file_ = directory + L"TheBigRadVIo.ini";
         mode_ = AudioSource::load(file_.c_str()).mode;
         stamp(stamp_);
     }

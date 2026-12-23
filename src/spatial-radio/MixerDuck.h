@@ -5,7 +5,7 @@
 // The player's mixer level is lowered to a tiny level instead (0.1 % by default, about -60 dB) and the capture is
 // taken in 32-bit float and raised by the same amount, which keeps full quality. The original level is restored
 // when the source changes or the helper exits, unless the user changed it meanwhile. Windows remembers per-app levels
-// across restarts, so a journal next to SpotifyRadio.ini keeps every level that could not be restored yet (a crash, or
+// across restarts, so a journal next to TheBigRadVIo.ini keeps every level that could not be restored yet (a crash, or
 // a player that closed first) until that player is found again.
 #pragma once
 #include <windows.h>
@@ -156,7 +156,7 @@ private:
         std::wstring path = ini;
         const auto slash = path.find_last_of(L"\\/");
         path.resize(slash == std::wstring::npos ? 0 : slash + 1);
-        return path + L"SpotifyMixerRecovery.ini";
+        return path + L"TheBigRadVIoMixerRecovery.ini";
     }
 
     static std::vector<Held> loadJournal(const std::wstring& journal) {

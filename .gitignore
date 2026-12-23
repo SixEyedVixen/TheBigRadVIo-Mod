@@ -8,9 +8,9 @@
 *.rpf
 *.ttpf
 *.bak
-SpotifyRadio-install.json
-SpotifyAudioRouteRecovery.ini
-SpotifyMixerRecovery.ini
+TheBigRadVIo-install.json
+TheBigRadVIoRouteRecovery.ini
+TheBigRadVIoMixerRecovery.ini
 game-dir.txt
 
 /installer/dist/

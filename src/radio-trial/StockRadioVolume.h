@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// StockRadioVolume.h  --  changes the game's own radio volume while the radio wheel is open on another station.
+// StockRadioVolume.h  --  the volume while the radio wheel is open: the game's own on its stations, else the source's.
 //
-// Hold the radio-wheel button (D-Pad Left / Q) and press Y / B or Up / Down. The idea, the hold and repeat behaviour
+// Hold the radio-wheel button (D-Pad Left / Q) and press D-Pad Up / Down or the arrow keys; Y / B also work on the
+// game's stations. The idea, the hold and repeat behaviour
 // and the safety checks follow RadioVolume by LoronsoDev (MIT, https://github.com/LoronsoDev/gta6-vise-mods), which
 // takes the two game offsets below from SpurgtFuglen's Radio Volume Control (MIT). See CREDITS.md.
 #pragma once
@@ -18,14 +19,15 @@ constexpr ULONGLONG kRepeatMs = 160;
 
 struct Input {
     bool focused = false;    // the game window is in front, and the game is not paused
-    bool ownStation = false; // Spotify Radio is tuned: it has its own volume, so only the arrow keys are used here
+    bool ownStation = false; // TheBigRadVIo is tuned: it has its own volume, so the game's is left alone
     uint32_t pad = 0;        // XInput buttons (PadInput.h)
 };
 
 struct Result {
-    bool held = false;       // the wheel is open and its button is held
+    bool held = false;       // the wheel was opened with its button and is still open
+    bool pad = false;        // with the controller, not the keyboard
     int step = 0;            // -1 or +1 when a press or a repeat counted
-    int level = -1;          // the game's volume after the step, for another station
+    int level = -1;          // the game's volume now, on its own stations
 };
 
 class Volume {
@@ -48,16 +50,34 @@ public:
     // `base` is the game image. Call with the radio natives' thread.
     Result poll(uintptr_t base, const Input& input, ULONGLONG now) {
         Result result;
-        const bool padHeld = (input.pad & XINPUT_GAMEPAD_DPAD_LEFT) != 0, keyHeld = down('Q');
         uint8_t wheel = 0;
-        if (!enabled_ || failed_ || !input.focused || !(padHeld || keyHeld) || !wheelOpen(base, wheel)) {
-            stepping_ = false;
+        if (!enabled_ || failed_ || !input.focused || !wheelOpen(base, wheel)) {
+            stepping_ = padHold_ = keyHold_ = false;
             return result;
         }
+        // The hold counts until the wheel closes: a thumb rolling from left to up can let go of left for a moment.
+        const bool padNow = (input.pad & XINPUT_GAMEPAD_DPAD_LEFT) != 0, keyNow = down('Q');
+        padHold_ = padHold_ || padNow;
+        keyHold_ = keyHold_ || keyNow;
+        if (!padHold_ && !keyHold_) return result;
+        if (padNow != keyNow) usingPad_ = padNow;
         result.held = true;
-        const bool padSteps = padHeld && !input.ownStation;
-        const bool up = (keyHeld && down(keyUp_)) || (padSteps && pressed(input.pad, padUp_));
-        const bool lower = (keyHeld && down(keyDown_)) || (padSteps && pressed(input.pad, padDown_));
+        result.pad = usingPad_;
+        int32_t level = 0;
+        if (!input.ownStation) {
+            // Read right before any write, so a value that is not a volume is never touched.
+            if (!copy(base + kVolume, &level, sizeof level, false) || level < 0 || level > kMaxLevel) {
+                failed_ = true;
+                return {};
+            }
+            result.level = level;
+        }
+        // The D-Pad works everywhere. The extra buttons can mean something else on TheBigRadVIo, so not there.
+        const auto on = [&](uint32_t arm, uint32_t extra, UINT key) {
+            return (padHold_ && (pressed(input.pad, arm) || (!input.ownStation && pressed(input.pad, extra)))) ||
+                (keyHold_ && down(key));
+        };
+        const bool up = on(XINPUT_GAMEPAD_DPAD_UP, padUp_, keyUp_), lower = on(XINPUT_GAMEPAD_DPAD_DOWN, padDown_, keyDown_);
         if (up == lower) {
             stepping_ = false;
             return result;
@@ -67,17 +87,11 @@ public:
         steppedAt_ = now;
         const int step = up ? 1 : -1;
         if (!input.ownStation) {
-            // Read right before the write, so a value that is not a volume is never touched.
-            int32_t level = 0;
-            if (!copy(base + kVolume, &level, sizeof level, false) || level < 0 || level > kMaxLevel) {
-                failed_ = true;
-                return result;
-            }
             int32_t next = level + step;
             next = next < 0 ? 0 : next > kMaxLevel ? kMaxLevel : next;
             if (next != level && !copy(base + kVolume, &next, sizeof next, true)) {
                 failed_ = true;
-                return result;
+                return {};
             }
             result.level = next;
         }
@@ -107,6 +121,7 @@ private:
     }
 
     bool enabled_ = true, failed_ = false, stepping_ = false;
+    bool padHold_ = false, keyHold_ = false, usingPad_ = true;
     uint32_t padUp_ = XINPUT_GAMEPAD_Y, padDown_ = XINPUT_GAMEPAD_B;
     UINT keyUp_ = VK_UP, keyDown_ = VK_DOWN;
     ULONGLONG steppedAt_ = 0;

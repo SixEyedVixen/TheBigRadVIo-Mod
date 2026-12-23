@@ -1,6 +1,6 @@
-// FolderPlayer.h  --  Spotify Radio local music source: plays the audio files in a folder.
+// FolderPlayer.h  --  TheBigRadVIo local music source: plays the audio files in a folder.
 //
-// The helper (SpotifySpatialAudio.exe) uses this instead of recording another app when SpotifyRadio.ini has
+// The helper (TheBigRadVIoAudio.exe) uses this instead of recording another app when TheBigRadVIo.ini has
 // [Source] Mode=folder. FolderDecoder.h decodes MP3, FLAC, WAV, M4A/MP4, AAC, WMA and OGG to 44.1 kHz stereo; the
 // helper feeds that into the same spatial mixer the recording path uses. The track, its tags, its cover and its
 // position go to the plugin through the shared memory below, and the plugin's skip / play / pause go back the same way.
@@ -142,7 +142,7 @@ inline std::wstring extractCover(const std::wstring& path) {
                 wchar_t tmp[MAX_PATH]{};
                 const DWORD length = GetTempPathW(MAX_PATH, tmp);
                 if (length && length < MAX_PATH) {
-                    const std::wstring dir = std::wstring(tmp) + L"SpotifyRadio\\";
+                    const std::wstring dir = std::wstring(tmp) + L"TheBigRadVIo\\";
                     CreateDirectoryW(dir.c_str(), nullptr);
                     const std::wstring file = dir + L"cover-" + std::to_wstring(GetCurrentProcessId()) + L".png";
                     DeleteFileW(file.c_str());
@@ -240,7 +240,7 @@ public:
     }
     int repeatState() const { return repeatLeft_.load(); }
 
-    // Shuffle for this session only; SpotifyRadio.ini is unchanged. The current track keeps playing.
+    // Shuffle for this session only; TheBigRadVIo.ini is unchanged. The current track keeps playing.
     bool toggleShuffle() {
         std::lock_guard<std::mutex> g(m_);
         shuffled_ = !shuffled_;

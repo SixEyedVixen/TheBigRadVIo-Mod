@@ -1,4 +1,4 @@
-Spotify Radio's radio volume control (src/radio-trial/StockRadioVolume.h) is based on:
+TheBigRadVIo's radio volume control (src/radio-trial/StockRadioVolume.h) is based on:
 
 RadioVolume - https://github.com/LoronsoDev/gta6-vise-mods
 

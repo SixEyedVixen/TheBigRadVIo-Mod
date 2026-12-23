@@ -71,7 +71,7 @@ internal static class RadioDesktop {
     static string Option(string folder, string section, string key, string fallback) {
         var value = new StringBuilder(8192);
         GetPrivateProfileString(section, key, fallback, value, (uint)value.Capacity,
-            Path.Combine(folder, "SpotifyRadio.ini"));
+            Path.Combine(folder, "TheBigRadVIo.ini"));
         return value.ToString();
     }
 
@@ -127,7 +127,7 @@ internal static class RadioDesktop {
 
     // The pause flag is separate from the spatial audio and radio-selection state.
     static EventWaitHandle OpenTransportEvent(int pid) {
-        try { return new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\SpotifyRadio-Transport-"+pid); }
+        try { return new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\TheBigRadVIo-Transport-"+pid); }
         catch (UnauthorizedAccessException) { return null; }
         catch (WaitHandleCannotBeOpenedException) { return null; }
         catch (IOException) { return null; }
@@ -627,7 +627,7 @@ internal static class RadioDesktop {
 
     static bool MatchesViseLayout(string folder, string executable) {
         var install = new DirectoryInfo(folder);
-        if (!File.Exists(Path.Combine(install.FullName, "SpotifyRadioVise.asi"))) return false;
+        if (!File.Exists(Path.Combine(install.FullName, "TheBigRadVIoVise.asi"))) return false;
         for (var parent = install.Parent; parent != null && install.FullName.Length - parent.FullName.Length < 180; parent = parent.Parent) {
             if (File.Exists(Path.Combine(parent.FullName, "vise_core.dll"))) {
                 string runner = Path.GetDirectoryName(Path.GetFullPath(executable));
@@ -763,6 +763,7 @@ internal static class RadioDesktop {
     static void ShowCard(string folder, Process game, EventWaitHandle lifetime, MemoryMappedViewAccessor view, Func<bool> folderMode, CardSettings settings) {
         Application.EnableVisualStyles();
         using(var card=new MediaCard(settings,game,lifetime,view,folderMode,()=>Volatile.Read(ref cardState),Control))
+        using(new WheelVolume(settings,game,view,Control))
         using(var tray=Option(folder,"UI","TrayIcon","1")=="0" ? null : new SettingsTray(folder,()=>ReloadCard(folder,settings))) {
             card.FormClosed+=(sender,args)=>Application.ExitThread();
             Application.Run();
@@ -827,16 +828,16 @@ internal static class RadioDesktop {
         int pid;
         if(args.Length!=1||!Int32.TryParse(args[0],out pid)||pid<=0)return 2;
         string folder=AppDomain.CurrentDomain.BaseDirectory;
-        string name=@"Local\LarpSpotifyRadio-"+pid;
+        string name=@"Local\TheBigRadVIo-Desktop-"+pid;
         try {
             using(var game=Process.GetProcessById(pid))
-            using(var lifetime=EventWaitHandle.OpenExisting(@"Local\SpotifyRadio-Stop-"+pid)) {
-                using(var output=new StreamWriter(Path.Combine(folder,"SpotifyRadioDesktop.log"),false)) {
+            using(var lifetime=EventWaitHandle.OpenExisting(@"Local\TheBigRadVIo-Stop-"+pid)) {
+                using(var output=new StreamWriter(Path.Combine(folder,"TheBigRadVIoDesktop.log"),false)) {
                     log=output;
                     output.AutoFlush=true;
                     try {
                         if(!MatchesLarpLayout(folder,game.MainModule.FileName) && !MatchesViseLayout(folder,game.MainModule.FileName)) {
-                            Note("Bridge rejected: SpotifyRadioMetadata.exe does not match the ViceHook or VISE directories for this runner.");
+                            Note("Bridge rejected: TheBigRadVIoMetadata.exe does not match the ViceHook or VISE directories for this runner.");
                             return 3;
                         }
                         using(var map=MemoryMappedFile.OpenExisting(name,MemoryMappedFileRights.Read))

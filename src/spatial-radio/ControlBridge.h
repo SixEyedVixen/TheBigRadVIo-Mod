@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // ControlBridge.h  --  shared state for live source switching, playback extras, the HUD and the update notice.
 //
-// "Local\\SpotifyRadio-Control-<game pid>", created by the plugin before it starts the helpers. The plugin
-// writes requests (volume steps, seeking, repeat, shuffle). SpotifySpatialAudio.exe applies them and publishes
-// what it is doing. SpotifyRadioMetadata.exe reads the same block for the HUD and reports a newer release.
+// "Local\\TheBigRadVIo-Control-<game pid>", created by the plugin before it starts the helpers. The plugin
+// writes requests (volume steps, seeking, repeat, shuffle). TheBigRadVIoAudio.exe applies them and publishes
+// what it is doing. TheBigRadVIoMetadata.exe reads the same block for the HUD and reports a newer release.
 #pragma once
 #include <windows.h>
 #include <cstddef>
@@ -22,10 +22,15 @@ enum Source : LONG { Spotify = 0, YTMRs = 1, YTMDesktop = 2, Folder = 3, Externa
 constexpr LONG kRepeatToggle = 1;
 constexpr LONG kShuffleToggle = 2;
 
+// ControlBridge::wheel
+constexpr LONG kWheelStock = 1;
+constexpr LONG kWheelOwn = 2;
+constexpr LONG kWheelPad = 4;
+
 // ControlBridge::lastAction, shown by the HUD.
 enum Action : LONG {
     None = 0, Next, Previous, PlayPause, VolumeUp, VolumeDown, SeekForward, SeekBack,
-    Repeat, Shuffle, SourceSwitch, StockVolume,
+    Repeat, Shuffle, SourceSwitch,
 };
 
 struct ControlBridge {
@@ -36,7 +41,7 @@ struct ControlBridge {
     volatile LONG volumeSteps;   // +1 = louder by one step, -1 = quieter
     volatile LONG seekSeconds;   // signed, local music only
     // plugin -> HUD
-    volatile LONG stockVolume;   // the game's own radio volume, 0 to 10, behind Action StockVolume
+    volatile LONG stockVolume;   // the game's own radio volume, 0 to 10
     // audio helper -> plugin and HUD
     volatile LONG sources;       // bit per Source that can be selected now
     volatile LONG source;        // Source being played, -1 while switching
@@ -48,10 +53,13 @@ struct ControlBridge {
     // metadata helper -> plugin
     volatile LONG updateSerial;  // set once a newer release was found
     char updateTag[40];
+    // plugin -> HUD: 0 = no slider, 1 = the game's volume, 2 = the station's own; + kWheelPad for a controller
+    volatile LONG wheel;
+    volatile LONG reserved[3];
 };
-static_assert(sizeof(ControlBridge) == 96 && offsetof(ControlBridge, updateTag) == 56);
+static_assert(sizeof(ControlBridge) == 112 && offsetof(ControlBridge, updateTag) == 56);
 
-inline std::wstring mappingName(DWORD pid) { return L"Local\\SpotifyRadio-Control-" + std::to_wstring(pid); }
+inline std::wstring mappingName(DWORD pid) { return L"Local\\TheBigRadVIo-Control-" + std::to_wstring(pid); }
 
 inline void announce(ControlBridge& bridge, Action action) {
     InterlockedExchange(&bridge.lastAction, action);

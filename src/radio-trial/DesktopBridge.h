@@ -12,7 +12,7 @@ DesktopBridge* startDesktop() {
     if (slash == std::wstring::npos) return nullptr;
     const auto folder = modulePath.substr(0, slash);
     const auto pid = std::to_wstring(GetCurrentProcessId());
-    const auto name = L"Local\\LarpSpotifyRadio-" + pid;
+    const auto name = L"Local\\TheBigRadVIo-Desktop-" + pid;
     HANDLE mapping = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0,
                                         sizeof(DesktopBridge), name.c_str());
     if (!mapping) return nullptr;
@@ -28,7 +28,7 @@ DesktopBridge* startDesktop() {
         return nullptr;
     }
 
-    const auto executable = folder + L"\\SpotifyRadioMetadata.exe";
+    const auto executable = folder + L"\\TheBigRadVIoMetadata.exe";
     auto command = L"\"" + executable + L"\" " + pid;
     STARTUPINFOW startup{};
     startup.cb = sizeof(startup);
@@ -59,7 +59,7 @@ struct NotificationSettings {
     static NotificationSettings load() {
         const auto directory = moduleDirectory(radioModule);
         if (directory.empty()) return {};
-        const auto file = directory + L"SpotifyRadio.ini";
+        const auto file = directory + L"TheBigRadVIo.ini";
         const auto read = [&](const wchar_t* key, int fallback) {
             return GetPrivateProfileIntW(L"UI", key, fallback, file.c_str()) == 1;
         };
@@ -91,7 +91,7 @@ void showNowPlaying(const DesktopBridge& bridge, LONG& previous) {
     if (!titleSize) return;
 
     char notice[420]{};
-    std::snprintf(notice, sizeof(notice), "Spotify Radio | %s%s%s",
+    std::snprintf(notice, sizeof(notice), "TheBigRadVIo | %s%s%s",
                   title, artistSize ? " - " : "", artist);
     showNotification(notice);
 }

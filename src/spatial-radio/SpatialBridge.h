@@ -34,7 +34,7 @@ inline bool spatialPaused(SpatialBridge& bridge) {
     return InterlockedCompareExchange(&bridge.paused, 0, 0) != 0;
 }
 
-inline void publishSpatial(SpatialBridge& bridge, spotify_radio::StereoGain gain, bool cabin, bool dialogue, bool cinematic,
+inline void publishSpatial(SpatialBridge& bridge, bigradvio::StereoGain gain, bool cabin, bool dialogue, bool cinematic,
                            bool receiverOff, bool selected, bool radioSelector = false) {
     LONG64 bits = 0;
     static_assert(sizeof(bits) == sizeof(gain));
@@ -55,7 +55,7 @@ inline void publishSpatial(SpatialBridge& bridge, spotify_radio::StereoGain gain
 struct SpatialSample {
     ULONGLONG tick = 0;
     LONG mode = 0;
-    spotify_radio::StereoGain gain{};
+    bigradvio::StereoGain gain{};
 
     ULONGLONG ageAt(ULONGLONG now) const { return now >= tick ? now - tick : 0; }
 };
@@ -72,7 +72,7 @@ inline bool readSpatialSample(SpatialBridge& bridge, SpatialSample& sample) {
 }
 
 struct SpatialPlayback {
-    spotify_radio::StereoGain gain{};
+    bigradvio::StereoGain gain{};
     LONG mode = 0;
     bool paused = false, mute = false, holdingCabin = false, expiredAudible = false;
 };

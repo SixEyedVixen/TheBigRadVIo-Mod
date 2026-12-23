@@ -18,8 +18,8 @@ inline bool foreground() {
 
 class Input {
 public:
-    spotify_radio::FootMode shortcut(bool eligible) {
-        using spotify_radio::FootMode;
+    bigradvio::FootMode shortcut(bool eligible) {
+        using bigradvio::FootMode;
         if (!eligible || !foreground()) {
             accepting = false;
             return FootMode::Off;
@@ -69,7 +69,7 @@ public:
     }
 
 private:
-    spotify_radio::FootMode previous = spotify_radio::FootMode::Off;
+    bigradvio::FootMode previous = bigradvio::FootMode::Off;
     bool accepting = false;
     DWORD pad = XUSER_MAX_COUNT;
     UINT sony = UINT_MAX;

@@ -473,7 +473,7 @@ bool tick() {
         return false;
     }
     hooksReady.store(true, std::memory_order_release);
-    logLine("[SpotifyMetadataNative] Native title and artist queries are active for the selected Spotify Radio vehicle.");
+    logLine("[SpotifyMetadataNative] Native title and artist queries are active for the selected TheBigRadVIo vehicle.");
     return true;
 }
 

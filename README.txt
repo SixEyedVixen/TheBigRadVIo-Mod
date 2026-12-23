@@ -1,16 +1,16 @@
-SPOTIFY RADIO v2.0.0
+TheBigRadVIo v2.0.0
 Alex Guale Muñoz
 
 ESPAÑOL
 
-Spotify Radio utiliza la estación WKTT para reproducir Spotify de escritorio,
+TheBigRadVIo utiliza la estación WKTT para reproducir Spotify de escritorio,
 YouTube Music mediante YTMDesktop o ytm-rs y música local. El título y el artista se
 actualizan con la rueda abierta. La radio de vehículos conserva el audio
 espacial exterior de hasta 35 metros por defecto. Los auriculares del
 personaje reproducen en estéreo y los parlantes compatibles emiten desde el
 punto de sintonía.
 
-SpotifyRadioSetup.exe incluye su propio runtime. Requiere Windows x64, un
+TheBigRadVIoSetup.exe incluye su propio runtime. Requiere Windows x64, un
 runner con ViceHook o VISE y los recursos originales del juego admitido. Cierra
 el runner para instalar, cambiar la fuente o migrar entre cargadores. Escoge
 un cargador explícitamente cuando ambos estén disponibles.
@@ -27,9 +27,9 @@ un cargador explícitamente cuando ambos estén disponibles.
   WAV, M4A, AAC y WMA según los códecs disponibles. No necesita Internet,
   Spotify ni una salida alternativa.
 
-Los controles J/L y Cuadrado-X/Círculo-B actúan en la rueda con Spotify Radio
+Los controles J/L y Cuadrado-X/Círculo-B actúan en la rueda con TheBigRadVIo
 seleccionada. Ctrl+Alt+K alterna reproducir y pausar. Los controles son
-experimentales, se pueden configurar o desactivar desde SpotifyRadio.ini y
+experimentales, se pueden configurar o desactivar desde TheBigRadVIo.ini y
 pueden responder tarde o fallar. Pueden ocurrir cortes o fallos de inicio de
 audio según el dispositivo, el runner y la fuente.
 
@@ -42,13 +42,13 @@ los avisos en «Licencias» del instalador. Linux y Proton quedan pendientes.
 
 ENGLISH
 
-Spotify Radio uses the WKTT station for Spotify desktop, YouTube Music through
+TheBigRadVIo uses the WKTT station for Spotify desktop, YouTube Music through
 YTMDesktop or ytm-rs, and local music. The title and artist refresh while the wheel stays
 open. Vehicles retain positional exterior audio with a default range of
 35 meters. Headphones use stereo, and supported speakers play from the tuning
 position.
 
-SpotifyRadioSetup.exe includes its own runtime. It requires Windows x64, a
+TheBigRadVIoSetup.exe includes its own runtime. It requires Windows x64, a
 runner with ViceHook or VISE, and the supported original game resources.
 Close the runner before installing, switching sources, or changing loaders.
 Choose the loader explicitly when both are available.
@@ -64,9 +64,9 @@ Choose the loader explicitly when both are available.
   M4A, AAC and WMA when the appropriate codec is available. No Internet,
   Spotify or alternate output is required.
 
-J/L and Square-X/Circle-B act in the wheel with Spotify Radio selected.
+J/L and Square-X/Circle-B act in the wheel with TheBigRadVIo selected.
 Ctrl+Alt+K toggles play and pause. The controls are experimental, can miss an
-input or respond late, and can be changed or disabled in SpotifyRadio.ini.
+input or respond late, and can be changed or disabled in TheBigRadVIo.ini.
 Brief audio dropouts or startup failures may depend on the device, loader,
 game build or source.
 

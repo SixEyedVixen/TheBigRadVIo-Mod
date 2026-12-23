@@ -13,12 +13,12 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 
-// "Local\SpotifyRadio-Control-<pid>", created by the plugin. Layout: src/spatial-radio/ControlBridge.h.
+// "Local\TheBigRadVIo-Control-<pid>", created by the plugin. Layout: src/spatial-radio/ControlBridge.h.
 internal sealed unsafe class ControlLink : IDisposable {
     internal const int Commands=8, VolumeSteps=12, SeekSeconds=16, StockVolume=20, Sources=24, Source=28, VolumePercent=32,
-        Repeat=36, Shuffle=40, HudSerial=44, LastAction=48, UpdateSerial=52, UpdateTag=56;
+        Repeat=36, Shuffle=40, HudSerial=44, LastAction=48, UpdateSerial=52, UpdateTag=56, Wheel=96;
     internal const int RepeatToggle=1, ShuffleToggle=2;
-    internal const int ActionSeekForward=6, ActionSeekBack=7, ActionRepeat=8, ActionShuffle=9, ActionStockVolume=11;
+    internal const int ActionSeekForward=6, ActionSeekBack=7, ActionRepeat=8, ActionShuffle=9, ActionVolumeUp=4, ActionVolumeDown=5;
     const uint Magic=0x31435253;
 
     MemoryMappedFile map;
@@ -29,8 +29,8 @@ internal sealed unsafe class ControlLink : IDisposable {
         MemoryMappedFile map=null;
         MemoryMappedViewAccessor view=null;
         try {
-            map=MemoryMappedFile.OpenExisting(@"Local\SpotifyRadio-Control-"+pid,MemoryMappedFileRights.ReadWrite);
-            view=map.CreateViewAccessor(0,96,MemoryMappedFileAccess.ReadWrite);
+            map=MemoryMappedFile.OpenExisting(@"Local\TheBigRadVIo-Control-"+pid,MemoryMappedFileRights.ReadWrite);
+            view=map.CreateViewAccessor(0,112,MemoryMappedFileAccess.ReadWrite);
             if(view.ReadUInt32(0)!=Magic) { view.Dispose(); map.Dispose(); return null; }
             var link=new ControlLink {map=map,view=view};
             byte* start=null;
@@ -99,7 +99,7 @@ internal static class UpdateCheck {
     internal static void Run(string folder,Func<ControlLink> control,Action<string> note,WaitHandle stop) {
         try {
             if(Option(folder,"Updates","Check","1")=="0")return;
-            var state=Path.Combine(folder,"SpotifyRadioUpdate.txt");
+            var state=Path.Combine(folder,"TheBigRadVIoUpdate.txt");
             string newest=null;
             long checkedAt=0;
             try {
@@ -138,12 +138,12 @@ internal static class UpdateCheck {
 
     internal static string Option(string folder,string section,string key,string fallback) {
         var value=new StringBuilder(1024);
-        GetPrivateProfileString(section,key,fallback,value,(uint)value.Capacity,Path.Combine(folder,"SpotifyRadio.ini"));
+        GetPrivateProfileString(section,key,fallback,value,(uint)value.Capacity,Path.Combine(folder,"TheBigRadVIo.ini"));
         return value.ToString();
     }
 }
 
-// A square logo.png next to SpotifyRadio.ini replaces the station artwork. The game holds the UI archive open while
+// A square logo.png next to TheBigRadVIo.ini replaces the station artwork. The game holds the UI archive open while
 // it runs, so the new artwork is written after the game exits and shows on the next launch.
 // The texture format and archive layout follow tools/prepare-wktt-logo.mjs.
 internal static class LogoPatch {
@@ -153,19 +153,19 @@ internal static class LogoPatch {
 
     // The archive and the manifests cannot change in one step, so the new hash is noted in the game folder first.
     // Install.mjs reads the same file (finishPendingLogo).
-    const string PendingName="SpotifyRadio-logo-pending.json";
+    const string PendingName="TheBigRadVIo-logo-pending.json";
     static readonly Regex RecordedHash=new Regex("(\""+Regex.Escape(Resource)+"\"\\s*:\\s*\")([a-f0-9]{64})\"");
 
     internal static void ApplyIfChanged(string folder,Action<string> note) {
         var logo=Path.Combine(folder,"logo.png");
-        var marker=Path.Combine(folder,"SpotifyRadioLogo.txt");
+        var marker=Path.Combine(folder,"TheBigRadVIoLogo.txt");
         string temporary=null;
         try {
             var manifest=FindManifest(folder);
             string game=manifest==null ? null : GameFolder(manifest);
             if(game!=null)FinishPending(game,manifest,note);
             if(!File.Exists(logo))return;
-            if(game==null) { note("Logo: no Spotify Radio installation manifest found; run the installer once."); return; }
+            if(game==null) { note("Logo: no TheBigRadVIo installation manifest found; run the installer once."); return; }
             var archive=Path.Combine(game,Resource.Replace('/','\\'));
             if(!File.Exists(archive)) { note("Logo: the game's UI archive was not found."); return; }
             // The marker names the logo and the archive it produced, so artwork replaced by the installer is noticed.
@@ -175,14 +175,14 @@ internal static class LogoPatch {
             if(sameLogo && applied[2]==Stamp(archive))return;
             string before=Hash(archive);
             if(sameLogo && applied[1]==before) { File.WriteAllText(marker,logoHash+" "+before+" "+Stamp(archive)); return; }
-            var shared=Path.Combine(game,"SpotifyRadio-game.json");
+            var shared=Path.Combine(game,"TheBigRadVIo-game.json");
             // The shared record wins: another runner may have changed the artwork since this one was installed.
             if(Recorded(File.Exists(shared) ? shared : manifest)!=before) {
                 note("Logo: the game's UI archive does not match the installation; run the installer first.");
                 return;
             }
             byte[] pixels=Encode(LoadRgb(logo));
-            temporary=archive+".spotifyradio-logo";
+            temporary=archive+".thebigradvio-logo";
             Rewrite(archive,temporary,pixels);
             string after=Hash(temporary);
             if(after!=before) {
@@ -216,7 +216,7 @@ internal static class LogoPatch {
         if(hashes.Count==2) {
             string before=hashes[0].Value, after=hashes[1].Value;
             if(Hash(Path.Combine(game,Resource.Replace('/','\\')))==after)
-                foreach(var file in new[]{Path.Combine(game,"SpotifyRadio-game.json"),manifest}) {
+                foreach(var file in new[]{Path.Combine(game,"TheBigRadVIo-game.json"),manifest}) {
                     if(!File.Exists(file))continue;
                     var text=File.ReadAllText(file);
                     // The runner's own record can be older than the shared one, which is the one setup trusts.
@@ -244,7 +244,7 @@ internal static class LogoPatch {
     }
 
     static void WriteFile(string file,string text) {
-        var writing=file+".spotifyradio-writing";
+        var writing=file+".thebigradvio-writing";
         using(var stream=new FileStream(writing,FileMode.Create,FileAccess.Write,FileShare.None)) {
             var bytes=new UTF8Encoding(false).GetBytes(text);
             stream.Write(bytes,0,bytes.Length);
@@ -259,8 +259,8 @@ internal static class LogoPatch {
     static string FindManifest(string folder) {
         var parent=Directory.GetParent(folder.TrimEnd('\\','/'));
         for(int level=0;parent!=null && level<4;++level,parent=parent.Parent)
-            foreach(var candidate in new[]{Path.Combine(parent.FullName,"SpotifyRadio-install.json"),
-                                           Path.Combine(parent.FullName,"bin","SpotifyRadio-install.json")})
+            foreach(var candidate in new[]{Path.Combine(parent.FullName,"TheBigRadVIo-install.json"),
+                                           Path.Combine(parent.FullName,"bin","TheBigRadVIo-install.json")})
                 if(File.Exists(candidate))return candidate;
         return null;
     }

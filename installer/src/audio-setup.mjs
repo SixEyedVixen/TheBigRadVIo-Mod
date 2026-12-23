@@ -3,7 +3,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 export function runAudioCheck(packageRoot, mods, option) {
-    return spawnSync(path.join(packageRoot, 'audio-check.exe'), [option, path.join(mods, 'SpotifyRadio.ini')], {
+    return spawnSync(path.join(packageRoot, 'audio-check.exe'), [option, path.join(mods, 'TheBigRadVIo.ini')], {
         windowsHide: true, encoding: 'utf8', timeout: 20000, maxBuffer: 64 * 1024,
     });
 }
@@ -28,10 +28,10 @@ export function diagnosticReport({snapshot, spatial, metadata, viceHook, loader,
     const route = /^Route (?:spotify|source)=([0-9]) devices=([0-9]{1,4}) alternatives=([0-9]{1,4}) (?:spotifyOnSink|sourceOnSink)=([01]) (?:otherSpotify|otherSource)=([01])$/m.exec(snapshot);
     const check = /^AudioCheck status=([0-9]{1,3}) hr=([0-9a-f]{8}) played=([0-9]{1,16})$/mi.exec(snapshot);
     const playback = [...spatial.matchAll(/^(?:Spotify|YTMDesktop|ytm-rs|external player) WASAPI -> XAudio2: hr=([0-9a-f]{8}) capture=([0-9]{1,12}) output=([0-9]{1,12})(?= |\r?$)/gmi)].at(-1);
-    const loaderErrors = [...loader.matchAll(/SpotifyRadioTrial[^\r\n]{0,100}(?:Windows error|code[=: ]+)\s*([0-9]{1,5})(?![0-9])/gi)]
+    const loaderErrors = [...loader.matchAll(/zTheBigRadVIo[^\r\n]{0,100}(?:Windows error|code[=: ]+)\s*([0-9]{1,5})(?![0-9])/gi)]
         .slice(-12).map(result => Number(result[1]));
     return {
-        format: 'spotify-radio-setup-diagnostics/1',
+        format: 'thebigradvio-setup-diagnostics/1',
         setup: '1.1.3-experimental',
         managedInstallation: installed,
         viceHookPresent,
@@ -67,8 +67,8 @@ export function collectDiagnostics(packageRoot, larp, mods, journal) {
     const snapshot = runAudioCheck(packageRoot, mods, '--inventory');
     return diagnosticReport({
         snapshot: snapshot.stdout ?? '',
-        spatial: tail(path.join(mods, 'SpotifySpatialAudio.log')),
-        metadata: tail(path.join(mods, 'SpotifyRadioDesktop.log')),
+        spatial: tail(path.join(mods, 'TheBigRadVIoAudio.log')),
+        metadata: tail(path.join(mods, 'TheBigRadVIoDesktop.log')),
         viceHook: tail(path.join(mods, 'ViceHook.log')),
         loader: tail(path.join(larp, 'logs', 'play.log')),
         installed: fs.existsSync(journal),

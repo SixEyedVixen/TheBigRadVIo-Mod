@@ -231,7 +231,7 @@ void update(uintptr_t widget, const uint32_t* property) {
         };
         const bool observe = (key == rawProperty || key == textProperty) &&
             portable_ui::enabled.load(std::memory_order_relaxed) &&
-            portable_ui::station.load(std::memory_order_relaxed) == spotify_radio::PortableStation::Ours &&
+            portable_ui::station.load(std::memory_order_relaxed) == bigradvio::PortableStation::Ours &&
             actionLabel();
         char incoming[128]{};
         if (observe) describeLabel(widget, incoming);
@@ -240,7 +240,7 @@ void update(uintptr_t widget, const uint32_t* property) {
             char text[128]{};
             describeLabel(widget, text);
             // The original setter can consume a transient volume label before returning.
-            if (!spotify_radio::portablePrompt(text).volume && spotify_radio::portablePrompt(incoming).volume)
+            if (!bigradvio::portablePrompt(text).volume && bigradvio::portablePrompt(incoming).volume)
                 portable_ui::observePrompt(incoming, GetTickCount64());
             portable_ui::observePrompt(text, GetTickCount64());
         }
@@ -285,9 +285,9 @@ void update(uintptr_t widget, const uint32_t* property) {
     if (portable_ui::enabled.load(std::memory_order_relaxed)) {
         const auto visible = compareText(widget, "");
         if (after != StationLabel::Other || (before != StationLabel::Other && visible != TextMatch::Different))
-            portable_ui::observeStation(spotify_radio::PortableStation::Ours, GetTickCount64());
+            portable_ui::observeStation(bigradvio::PortableStation::Ours, GetTickCount64());
         else if (visible == TextMatch::Different)
-            portable_ui::observeStation(spotify_radio::PortableStation::Other, GetTickCount64());
+            portable_ui::observeStation(bigradvio::PortableStation::Other, GetTickCount64());
     }
     if (after != StationLabel::Other && before == StationLabel::Other) observeLabel(after, index);
     if (after == StationLabel::StockWktt) applyText(widget, stationName());

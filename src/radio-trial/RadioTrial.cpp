@@ -114,9 +114,9 @@ bool supported(uintptr_t base) {
     const auto acquire = base ? lock_entry::inspect(base + enterLockCode, enter) : Lock::Unknown;
     const auto release = base ? lock_entry::inspect(base + leaveLockCode, leave) : Lock::Unknown;
     if (acquire == Lock::Unknown || release == Lock::Unknown)
-        logLine("[SpotifyRadio] The game's lock routines were not recognized.");
+        logLine("[TheBigRadVIo] The game's lock routines were not recognized.");
     else if (acquire == Lock::Replaced || release == Lock::Replaced)
-        logLine("[SpotifyRadio] The runner replaces the game's lock routines; using its versions.");
+        logLine("[TheBigRadVIo] The runner replaces the game's lock routines; using its versions.");
     return base && getGameVersion() == xboxBuild &&
         matches(base + 0x4c08390, count) && matches(base + 0x5335960, lookup) &&
         matches(base + stationAllocator, allocate) && matches(base + stationConstructor, construct) &&
@@ -382,7 +382,7 @@ bool gameFocused(DWORD pid) {
 
 SpatialBridge* startSpatial() {
     const auto pid = std::to_wstring(GetCurrentProcessId());
-    const auto name = L"Local\\LarpSpotifySpatial-" + pid;
+    const auto name = L"Local\\TheBigRadVIo-Spatial-" + pid;
     HANDLE mapping = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0,
                                         sizeof(SpatialBridge), name.c_str());
     if (!mapping) return nullptr;
@@ -394,7 +394,7 @@ SpatialBridge* startSpatial() {
         const std::wstring full(modulePath, length);
         const auto slash = full.find_last_of(L"\\/");
         if (slash != std::wstring::npos) {
-            const auto executable = full.substr(0, slash) + L"\\SpotifySpatialAudio.exe";
+            const auto executable = full.substr(0, slash) + L"\\TheBigRadVIoAudio.exe";
             auto command = L"\"" + executable + L"\" " + pid;
             STARTUPINFOW startup{sizeof(STARTUPINFOW)};
             PROCESS_INFORMATION process{};
@@ -445,7 +445,7 @@ void trial() {
     };
     const bool canReadEngineAudio = matches(base + 0x260419, engineBitSignature);
     if (!canCheckVehiclePower) logLine("[RadioSpatial] Vehicle radio power predicate unavailable.");
-    float radioRange = spotify_radio::SpatialSettings::load(radioModule).range; // reloaded with the other live settings
+    float radioRange = bigradvio::SpatialSettings::load(radioModule).range; // reloaded with the other live settings
     constexpr uint64_t dialogueNative = 0x0FE6A1905D353621ull;
     constexpr uint64_t cinematicNative = 0xCE552407408387F8ull;
     const bool canReadDialogue = nativeExists(dialogueNative) != FALSE;
@@ -494,7 +494,7 @@ void trial() {
     std::snprintf(message, sizeof(message), "[RadioTrial] Replaced WKTT at runtime (0x%08x), index %u, native unlocked=%u.",
                   spotifyKey, spotifyIndex, call(countNative));
     logLine(message);
-    const auto settingsFile = moduleDirectory(radioModule) + L"SpotifyRadio.ini";
+    const auto settingsFile = moduleDirectory(radioModule) + L"TheBigRadVIo.ini";
     auto sourceMode = AudioSource::load(settingsFile.c_str()).mode;
     {
         wchar_t customName[64]{};
@@ -545,17 +545,17 @@ void trial() {
     radio_controls::Controls controls(settingsFile);
     radio_pad::Pad pad;
     stock_radio::Volume stockVolume;
-    bool stockVolumeReported = false;
+    bool stockVolumeReported = false, stockVolumeSeen = false;
     // The original mod does the same job; two of them would count every press twice.
     const bool stockVolumeElsewhere = GetModuleHandleW(L"RadioVolume.asi") != nullptr;
     if (stockVolumeElsewhere) logLine("[RadioVolume] RadioVolume.asi is loaded; the built-in radio volume is off.");
     const DWORD pid = GetCurrentProcessId();
     const auto pidText = std::to_wstring(pid);
     bool folderSource = sourceMode == AudioSource::Mode::Folder;
-    const auto folderMapping = L"Local\\LarpRadioFolder-" + pidText;
-    const auto transportName = L"Local\\SpotifyRadio-Transport-" + pidText;
+    const auto folderMapping = L"Local\\TheBigRadVIo-Folder-" + pidText;
+    const auto transportName = L"Local\\TheBigRadVIo-Transport-" + pidText;
     const HANDLE trackReady = controlsEnabled ? CreateEventW(nullptr, FALSE, FALSE, transportName.c_str()) : nullptr;
-    // Settings that apply while playing; reloadSettings() reads them again when SpotifyRadio.ini changes.
+    // Settings that apply while playing; reloadSettings() reads them again when TheBigRadVIo.ini changes.
     LONG seekSeconds = 10;
     bool autoTune = true;
     enum class Outside { DoubleTap, Always, Never };
@@ -570,7 +570,7 @@ void trial() {
         notifications = NotificationSettings::load();
         controls.load(ini);
         stockVolume.load(ini);
-        radioRange = spotify_radio::SpatialSettings::load(radioModule).range;
+        radioRange = bigradvio::SpatialSettings::load(radioModule).range;
         seekSeconds = static_cast<LONG>(std::clamp<UINT>(GetPrivateProfileIntW(L"Controls", L"SeekSeconds", 10, ini), 1, 120));
         // [Vehicle]: tune on entry, outside playback after leaving, traffic on the station.
         autoTune = GetPrivateProfileIntW(L"Vehicle", L"AutoTune", 1, ini) == 1 && world_radio::tuneSupported();
@@ -625,7 +625,7 @@ void trial() {
         const LONG next = radio_control::nextSource(current, radio_control::cycleMask(settingsFile.c_str()),
                                                     InterlockedCompareExchange(&control->sources, 0, 0));
         if (next < 0 || next == current) {
-            showNotification("Spotify Radio: no other source is running. Start one, or set LaunchPlayer=1.");
+            showNotification("TheBigRadVIo: no other source is running. Start one, or set LaunchPlayer=1.");
             return;
         }
         if (!WritePrivateProfileStringW(L"Source", L"Mode", radio_control::modeName(next), settingsFile.c_str())) return;
@@ -633,7 +633,7 @@ void trial() {
         folderSource = sourceMode == AudioSource::Mode::Folder;
         metadata_preview::setStationSource(sourceMode);
         char line[96]{};
-        std::snprintf(line, sizeof line, "Spotify Radio: %s", radio_control::displayName(next));
+        std::snprintf(line, sizeof line, "TheBigRadVIo: %s", radio_control::displayName(next));
         showNotification(line);
         std::snprintf(line, sizeof line, "[RadioTrial] Source switched to %s.", radio_control::displayName(next));
         logLine(line);
@@ -644,11 +644,11 @@ void trial() {
     if (personalEnabled) logLine(hasOnFoot
         ? "[SpotifyPersonal] Native on-foot tuning enabled."
         : "[SpotifyPersonal] On-foot native unavailable. Manual device shortcuts only.");
-    spotify_radio::PersonalRadio personal;
-    spotify_radio::ReceiverTransport receiverTransport;
+    bigradvio::PersonalRadio personal;
+    bigradvio::ReceiverTransport receiverTransport;
     personal_radio_input::Input personalInput;
-    auto previousDevice = spotify_radio::FootMode::Off;
-    auto previousIntent = spotify_radio::DeviceTransport::Idle;
+    auto previousDevice = bigradvio::FootMode::Off;
+    auto previousIntent = bigradvio::DeviceTransport::Idle;
     unsigned previousPortableVolume = 100;
     uint32_t deviceSerial = 0;
     if ((bridge || spatial) && pause_signal::supported(base)) {
@@ -675,7 +675,7 @@ void trial() {
                 CompareFileTime(&attributes.ftLastWriteTime, &settingsStamp) != 0) {
                 settingsStamp = attributes.ftLastWriteTime;
                 readLiveSettings();
-                logLine("[RadioTrial] SpotifyRadio.ini changed; settings reloaded.");
+                logLine("[RadioTrial] TheBigRadVIo.ini changed; settings reloaded.");
             }
         }
         if (nativeBackendActive && metadataStaticAbiValid) {
@@ -777,7 +777,7 @@ void trial() {
 
         const bool paused = spatialPaused(*spatial);
         const bool vehicleAudio = gain.left > 0 || gain.right > 0;
-        using spotify_radio::FootMode;
+        using bigradvio::FootMode;
         auto device = FootMode::Off;
         bool headgearMuted = false;
         if (personalEnabled) {
@@ -785,7 +785,7 @@ void trial() {
             if (!seated) ped = vehicle_position::call<vehicle_position::Entity>(vehicle_position::player);
             const bool onFoot = ped && hasOnFoot && (vehicle_position::call<uint32_t>(onFootNative, ped.a, ped.b) & 0xff);
             if (!paused) portable_ui::setEnabled(onFoot);
-            spotify_radio::PersonalRadioInput input{};
+            bigradvio::PersonalRadioInput input{};
             input.now = GetTickCount64();
             input.eligible = ped && (onFoot || !hasOnFoot);
             input.nativeOnFoot = onFoot;
@@ -900,20 +900,20 @@ void trial() {
             InterlockedExchange64(&bridge->tick, static_cast<LONG64>(GetTickCount64()));
             const auto intent = receiverTransport.current();
             if (intent != previousIntent) {
-                const auto command = spotify_radio::deviceTransportWord(++deviceSerial, intent);
+                const auto command = bigradvio::deviceTransportWord(++deviceSerial, intent);
                 InterlockedExchange(&bridge->deviceTransport, static_cast<LONG>(command));
                 previousIntent = intent;
             }
             if (notifications.multimedia && listening && InterlockedExchange(&bridge->mediaNotice, 0))
-                showNotification("Spotify Radio: media session unavailable.");
+                showNotification("TheBigRadVIo: media session unavailable.");
             if (notifications.track && listening && active) showNowPlaying(*bridge, displayedSequence);
             if (!listening) displayedSequence = 0;
         }
         if (selected && !wasSelected) {
-            logLine("[RadioTrial] Confirmed selection: spotify_radio.");
-            if (notifications.station) showNotification("Spotify Radio");
+            logLine("[RadioTrial] Confirmed selection: bigradvio.");
+            if (notifications.station) showNotification("TheBigRadVIo");
         } else if (!selected && wasSelected) {
-            logLine("[RadioTrial] Left spotify_radio.");
+            logLine("[RadioTrial] Left bigradvio.");
         }
         wasSelected = selected;
         if (control) { // [Updates] Check decides whether the metadata helper ever reports one
@@ -924,7 +924,7 @@ void trial() {
                 std::memcpy(tag, const_cast<const char*>(control->updateTag), sizeof control->updateTag);
                 tag[sizeof control->updateTag] = 0;
                 char line[128]{};
-                std::snprintf(line, sizeof line, "Spotify Radio %s is available on GitHub.", tag);
+                std::snprintf(line, sizeof line, "TheBigRadVIo %s is available on GitHub.", tag);
                 showNotification(line);
             }
         }
@@ -941,24 +941,26 @@ void trial() {
             context.seated = gameplay && (seated || (leftSeatAt && sampleAt - leftSeatAt <= 600));
             const auto buttons = controlsEnabled ? pad.read(sampleAt).buttons : 0u;
             const auto pressed = controlsEnabled ? controls.poll(context, buttons, sampleAt) : 0u;
-            // The same wheel buttons on any other station change the game's own radio volume.
+            // The volume slider of the open wheel: this source's own volume here, the game's on its stations.
             stock_radio::Result stock;
-            if (controlsEnabled && !stockVolumeElsewhere && seated) {
+            if (controlsEnabled && !stockVolumeElsewhere && (seated || device != FootMode::Off)) {
                 const bool ownStation = call(indexNative) == spotifyIndex;
                 stock = stockVolume.poll(base, {context.focused && !spatialPaused(*spatial), ownStation, buttons}, sampleAt);
-                if (stock.step && control) {
-                    if (ownStation) {
-                        if (open) InterlockedExchangeAdd(&control->volumeSteps, stock.step);
-                    } else {
-                        InterlockedExchange(&control->stockVolume, stock.level);
-                        radio_control::announce(*control, radio_control::StockVolume);
-                    }
+                if (control) {
+                    if (ownStation && stock.step) InterlockedExchangeAdd(&control->volumeSteps, stock.step);
+                    if (stock.level >= 0) InterlockedExchange(&control->stockVolume, stock.level);
+                }
+                if (stock.held && !stockVolumeSeen) {
+                    stockVolumeSeen = true;
+                    logLine("[RadioVolume] Radio wheel recognized; the volume slider is available.");
                 }
                 if (stockVolume.failed() && !stockVolumeReported) {
                     stockVolumeReported = true;
                     logLine("[RadioVolume] Unexpected game values; the game's radio volume control is off for this session.");
                 }
             }
+            if (control) InterlockedExchange(&control->wheel, !stock.held ? 0 :
+                (stock.level >= 0 ? radio_control::kWheelStock : radio_control::kWheelOwn) | (stock.pad ? radio_control::kWheelPad : 0));
             if ((pressed & radio_controls::ExitTap) && !stock.held) { // Y raises the volume on the open wheel
                 if (exitTapAt && sampleAt - exitTapAt <= 550) {
                     keepOutside = true;
@@ -1020,12 +1022,12 @@ void runRadio(HMODULE module) {
     const DWORD pid = GetCurrentProcessId();
     const auto base = reinterpret_cast<uintptr_t>(getGameBase());
     if (!supported(base) || !vehicle_position::available() || !receiverSupported(base)) {
-        logLine("[SpotifyRadio] Required build signatures or natives are unavailable.");
+        logLine("[TheBigRadVIo] Required build signatures or natives are unavailable.");
         return;
     }
     const HANDLE claim = claimRadioProcess();
     if (!claim) {
-        logLine("[SpotifyRadio] The radio could not claim this process.");
+        logLine("[TheBigRadVIo] The radio could not claim this process.");
         return;
     }
     radioModule = module;

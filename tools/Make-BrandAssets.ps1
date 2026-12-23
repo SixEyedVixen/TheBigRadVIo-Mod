@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory=$true)][string]$Artwork,
-    [ValidateSet('SpotifyRadio','YTMusicRadio','LocalMusicRadio')][string]$Name = 'SpotifyRadio'
+    [ValidateSet('TheBigRadVIo','SpotifyStation','YTMusicRadio','LocalMusicRadio')][string]$Name = 'TheBigRadVIo'
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
@@ -41,8 +41,9 @@ try {
     try { [IO.File]::WriteAllBytes((Join-Path $assets "$Name.png"), (Save-PngBytes $art)) }
     finally { $art.Dispose() }
 
+    # The stations are textures in the game; the mod's own logo is only an icon.
     $tile = Render-Tile $whole 256 ([Drawing.Imaging.PixelFormat]::Format24bppRgb)
-    try {
+    if ($Name -ne 'TheBigRadVIo') { try {
         $bits = $tile.LockBits([Drawing.Rectangle]::new(0, 0, 256, 256),
             [Drawing.Imaging.ImageLockMode]::ReadOnly, $tile.PixelFormat)
         try {
@@ -60,20 +61,20 @@ try {
         } finally { $tile.UnlockBits($bits) }
         [IO.File]::WriteAllBytes((Join-Path $assets "$Name.rgb"), $rgb)
     } finally { $tile.Dispose() }
+    return }
+    $tile.Dispose()
 
-    if ($Name -ne 'SpotifyRadio') { return }
-
-    # At the smallest sizes only the central sign is readable. Crop that
+    # At the smallest sizes only the VI of the lettering is readable. Crop that
     # portion of the supplied artwork and use the full square at larger sizes.
-    $mark = [Drawing.Rectangle]::new([int]($side * 0.347), [int]($side * 0.174),
-        [int]($side * 0.293), [int]($side * 0.293))
+    $mark = [Drawing.Rectangle]::new([int]($side * 0.52), [int]($side * 0.605),
+        [int]($side * 0.27), [int]($side * 0.27))
     $sizes = @(16, 24, 32, 48, 64, 128, 256)
     $images = foreach ($size in $sizes) {
         $area = if ($size -le 48) { $mark } else { $whole }
         $frame = Render-Tile $area $size ([Drawing.Imaging.PixelFormat]::Format32bppArgb)
         try { ,(Save-PngBytes $frame) } finally { $frame.Dispose() }
     }
-    $output = [IO.File]::Create((Join-Path $assets 'SpotifyRadio.ico'))
+    $output = [IO.File]::Create((Join-Path $assets 'TheBigRadVIo.ico'))
     $writer = [IO.BinaryWriter]::new($output)
     try {
         $writer.Write([uint16]0)

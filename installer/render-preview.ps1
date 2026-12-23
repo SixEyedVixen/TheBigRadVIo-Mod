@@ -1,5 +1,5 @@
 param(
-    [string]$Installer = "$PSScriptRoot/dist/SpotifyRadioSetup.exe",
+    [string]$Installer = "$PSScriptRoot/dist/TheBigRadVIoSetup.exe",
     [string]$Output = "$PSScriptRoot/../build/visual-preview"
 )
 $ErrorActionPreference = 'Stop'

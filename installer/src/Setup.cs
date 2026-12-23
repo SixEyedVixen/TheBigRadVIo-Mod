@@ -16,8 +16,8 @@ using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-[assembly: AssemblyProduct("Spotify Radio Installer")]
-[assembly: AssemblyTitle("Spotify Radio Installer")]
+[assembly: AssemblyProduct("TheBigRadVIo Installer")]
+[assembly: AssemblyTitle("TheBigRadVIo Installer")]
 [assembly: AssemblyVersion("2.0.1.0")]
 [assembly: AssemblyInformationalVersion(Brand.Version)]
 
@@ -26,20 +26,20 @@ sealed class Engine : IDisposable
     static readonly string[] Payload = {
         "node.exe", "NODE-LICENSE.txt", "VISE-LICENSE.txt", "RadioVolume-LICENSE.txt", "engine/Install.mjs", "engine/LICENSE", "engine/README.txt",
         "engine/audio-check.exe", "engine/audio-setup.mjs",
-        "engine/assets/SpotifyRadio.rgb", "engine/assets/YTMusicRadio.rgb", "engine/assets/LocalMusicRadio.rgb",
-        "engine/mods/SpotifyRadio.ini",
-        "engine/mods/SpotifyRadioMetadata.exe", "engine/mods/SpotifySpatialAudio.exe",
-        "engine/mods/zSpotifyRadioTrial.dll", "engine/mods/SpotifyRadioVise.asi", "engine/tools/setup-transaction.mjs", "engine/tools/prepare-wktt-logo.mjs", "engine/tools/reencode-chunk.mjs"
+        "engine/assets/SpotifyStation.rgb", "engine/assets/YTMusicRadio.rgb", "engine/assets/LocalMusicRadio.rgb",
+        "engine/mods/TheBigRadVIo.ini",
+        "engine/mods/TheBigRadVIoMetadata.exe", "engine/mods/TheBigRadVIoAudio.exe",
+        "engine/mods/zTheBigRadVIo.dll", "engine/mods/TheBigRadVIoVise.asi", "engine/tools/setup-transaction.mjs", "engine/tools/prepare-wktt-logo.mjs", "engine/tools/reencode-chunk.mjs"
     };
     string directory;
 
     void Extract()
     {
         if (directory != null) return;
-        directory = Path.Combine(Path.GetTempPath(), "SpotifyRadioSetup-" + Guid.NewGuid().ToString("N"));
+        directory = Path.Combine(Path.GetTempPath(), "TheBigRadVIoSetup-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
         try {
-            using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("SpotifyRadio.Payload"))
+            using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("TheBigRadVIo.Payload"))
             using (var zip = new ZipArchive(stream, ZipArchiveMode.Read))
                 foreach (var name in Payload) {
                     var entry = zip.GetEntry(name) ?? zip.GetEntry(name.Replace('/', '\\'));
@@ -80,7 +80,7 @@ sealed class Engine : IDisposable
         start.EnvironmentVariables.Remove("NODE_OPTIONS");
         start.EnvironmentVariables.Remove("NODE_PATH");
         using (var installer = Process.GetCurrentProcess())
-            start.EnvironmentVariables["SPOTIFY_RADIO_INSTALLER_PID"] = installer.Id.ToString(CultureInfo.InvariantCulture);
+            start.EnvironmentVariables["BIGRADVIO_INSTALLER_PID"] = installer.Id.ToString(CultureInfo.InvariantCulture);
         var stdout = new StringBuilder();
         var stderr = new StringBuilder();
         using (var process = new Process {StartInfo = start}) {
@@ -103,7 +103,7 @@ sealed class Engine : IDisposable
 
     public static string Licenses()
     {
-        using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("SpotifyRadio.Payload"))
+        using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("TheBigRadVIo.Payload"))
         using (var zip = new ZipArchive(stream, ZipArchiveMode.Read)) {
             var text = new StringBuilder();
             foreach (string name in new[]{"engine/LICENSE", "NODE-LICENSE.txt", "VISE-LICENSE.txt", "RadioVolume-LICENSE.txt"}) {
@@ -145,6 +145,7 @@ sealed class Layout
     public string mods { get; set; }
     public string game { get; set; }
     public bool installed { get; set; }
+    public bool legacy { get; set; } // installed by a version before 2.2.0, with the old file names
     public bool viceHook { get; set; }
     public bool vise { get; set; }
     public bool pending { get; set; }
@@ -253,7 +254,7 @@ sealed class Setup : Form
 
     public Setup()
     {
-        Text = "Spotify Radio v" + Brand.Version;
+        Text = "TheBigRadVIo v" + Brand.Version;
         Icon = System.Drawing.Icon.ExtractAssociatedIcon(typeof(Setup).Assembly.Location);
         StartPosition = FormStartPosition.CenterScreen;
         SuspendLayout();
@@ -374,12 +375,12 @@ sealed class Setup : Form
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Pixels(132)));
         var artwork = new PictureBox {
             Image = stationArtwork, SizeMode = PictureBoxSizeMode.Zoom, Dock = DockStyle.Fill,
-            Margin = Spacing(0, 0, 14, 6), TabStop = false, AccessibleName = "Spotify Radio"
+            Margin = Spacing(0, 0, 14, 6), TabStop = false, AccessibleName = "TheBigRadVIo"
         };
         header.Controls.Add(artwork, 0, 0);
         var heading = Table(1);
         heading.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        var title = Caption(new Label(), "Spotify Radio", 27, Foreground);
+        var title = Caption(new Label(), "TheBigRadVIo", 27, Foreground);
         title.Font = new Font("Segoe UI Semibold", 27);
         title.Margin = subtitle.Margin = Padding.Empty;
         Add(heading, title, 44);
@@ -489,7 +490,7 @@ sealed class Setup : Form
         Add(body, legal, 29);
 
         browse.Click += async (sender, e) => {
-            var selected = Browse(root.Text);
+            var selected = BrowseRunner(root.Text);
             if (selected == null) return;
             SetRoot(selected);
             await Inspect(true);
@@ -653,12 +654,13 @@ sealed class Setup : Form
         update.Text = ready && layout.pending ? T("Recover", "Recuperar") :
             ready && layout.installed && selected != null && selected != layout.loader
                 ? T("Change loader", "Cambiar cargador") : T("Update", "Actualizar");
-        uninstall.Enabled = source.Enabled = musicFolder.Enabled = ready && layout.installed && !layout.pending;
+        uninstall.Enabled = ready && layout.installed && !layout.pending;
+        source.Enabled = musicFolder.Enabled = uninstall.Enabled && !layout.legacy;
         string mode = layout == null ? "app" : layout.sourceMode;
         bool audioDesktop = Same(mode, "app") || Same(mode, "ytmdesktop") || Same(mode, "ytmrs");
-        ytmAutoplay.Enabled = ytmPopups.Enabled = ytmVolume.Enabled = ready && layout.installed && !layout.pending &&
+        ytmAutoplay.Enabled = ytmPopups.Enabled = ytmVolume.Enabled = source.Enabled &&
             (Same(mode, "ytmdesktop") || Same(mode, "ytmrs"));
-        confirm.Enabled = verify.Enabled = uninstall.Enabled && audioDesktop;
+        confirm.Enabled = verify.Enabled = source.Enabled && audioDesktop;
         setupAudio.Enabled = ready && audioDesktop;
         diagnose.Enabled = ready;
         UpdateSource();
@@ -677,12 +679,12 @@ sealed class Setup : Form
             return;
         }
         state.ForeColor = layout.viceHook || layout.vise ? Brand.Turquoise : Warning;
-        state.Text = layout.installed ? T("Spotify Radio installed with ", "Spotify Radio instalado con ") + LoaderLabel(layout.loader)
-            : T("Spotify Radio is not installed", "Spotify Radio sin instalar");
+        state.Text = layout.installed ? T("TheBigRadVIo installed with ", "TheBigRadVIo instalado con ") + LoaderLabel(layout.loader)
+            : T("TheBigRadVIo is not installed", "TheBigRadVIo sin instalar");
         loaderDetails.Text = LoaderSummary("vicehook") + Environment.NewLine + LoaderSummary("vise");
         if (layout.pending) loaderNotice.Text = T("Recover the interrupted operation before choosing a loader.", "Recupera la operación interrumpida antes de elegir un cargador.");
-        else if (legacyYtm) loaderNotice.Text = T("A standalone YTMDesktop Spotify Radio variant is installed. Remove it with its original installer before installing this unified edition.",
-            "Hay instalada una variante independiente de Spotify Radio para YTMDesktop. Elimínala con su instalador original antes de instalar esta edición unificada.");
+        else if (legacyYtm) loaderNotice.Text = T("A standalone YTMDesktop TheBigRadVIo variant is installed. Remove it with its original installer before installing this unified edition.",
+            "Hay instalada una variante independiente de TheBigRadVIo para YTMDesktop. Elimínala con su instalador original antes de instalar esta edición unificada.");
         else if (layout.viceHook && layout.vise)
             loaderNotice.Text = RequestedLoader() == "auto"
                 ? T("Both loaders are available. Select ViceHook or VISE.", "Ambos cargadores están disponibles. Elige ViceHook o VISE.")
@@ -732,8 +734,8 @@ sealed class Setup : Form
             audioGuide.Text = T("ytm-rs is selected. Keep it playing on an alternate output that is not your Windows default and cannot be heard. Do not mute the app. Confirm and test this source before opening the runner. Browser tabs are not supported.",
                 "ytm-rs está seleccionado. Déjalo reproduciendo en una salida alternativa que no sea la predeterminada de Windows y que no se escuche. No silencies la aplicación. Confirma y prueba esta fuente antes de abrir el runner. No se admiten pestañas del navegador.");
         else if (external)
-            audioGuide.Text = T("An external app is selected in SpotifyRadio.ini. Close the runner before changing the source.",
-                "Hay una aplicación externa seleccionada en SpotifyRadio.ini. Cierra el runner antes de cambiar de fuente.");
+            audioGuide.Text = T("An external app is selected in TheBigRadVIo.ini. Close the runner before changing the source.",
+                "Hay una aplicación externa seleccionada en TheBigRadVIo.ini. Cierra el runner antes de cambiar de fuente.");
         else
             audioGuide.Text = T(
                 "Close the runner and play Spotify on This computer. Check your outputs, then use the mixer to move only Spotify to a physically silent alternative. Keep the runner on your usual output. Confirm and listen to the short test before opening the runner.",
@@ -748,6 +750,20 @@ sealed class Setup : Form
         }) {
             if (Directory.Exists(current)) dialog.SelectedPath = current;
             return dialog.ShowDialog(this) == DialogResult.OK ? dialog.SelectedPath : null;
+        }
+    }
+
+    // A folder dialog does not list files, so people looking for vodka.exe see an empty folder. Let them pick the program.
+    string BrowseRunner(string current)
+    {
+        using (var dialog = new OpenFileDialog {
+            Title = T("Choose your runner: vodka.exe, larp.exe or tequila.exe", "Elige tu runner: vodka.exe, larp.exe o tequila.exe"),
+            Filter = T("Runner", "Runner") + "|vodka*.exe;larp*.exe;tequila*.exe;game_scarlett_master.exe|" +
+                T("Programs", "Programas") + "|*.exe",
+            CheckFileExists = true, DereferenceLinks = true
+        }) {
+            if (Directory.Exists(current)) dialog.InitialDirectory = current;
+            return dialog.ShowDialog(this) == DialogResult.OK ? Path.GetDirectoryName(dialog.FileName) : null;
         }
     }
 
@@ -873,7 +889,7 @@ sealed class Setup : Form
     static string PathsFile()
     {
         return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                            "SpotifyRadio", "installer-paths.json");
+                            "TheBigRadVIo", "installer-paths.json");
     }
 
     static bool IsAbsoluteFolder(string input)
@@ -938,7 +954,8 @@ sealed class Setup : Form
 
     async Task RestorePathsOrDetect()
     {
-        var saved = ReadPaths(PathsFile());
+        var saved = ReadPaths(PathsFile()) ?? ReadPaths(Path.Combine(Environment.GetFolderPath(
+            Environment.SpecialFolder.LocalApplicationData), "SpotifyRadio", "installer-paths.json")); // before 2.2.0
         if (saved == null) {
             await Detect();
             return;
@@ -948,17 +965,22 @@ sealed class Setup : Form
         await Inspect(true);
     }
 
+    // The second name is from before 2.2.0.
+    static bool HasManifest(string folder)
+    {
+        return File.Exists(Path.Combine(folder, "TheBigRadVIo-install.json")) ||
+               File.Exists(Path.Combine(folder, "SpotifyRadio-install.json"));
+    }
+
     static string FindRoot(string input)
     {
         if (String.IsNullOrWhiteSpace(input) || !Directory.Exists(input)) return null;
         var folder = new DirectoryInfo(input);
         if (Same(folder.Name, "mods") && folder.Parent != null) folder = folder.Parent;
         if (Same(folder.Name, "bin") && folder.Parent != null && (RunnerIdentity.HasRunner(folder.FullName) ||
-            File.Exists(Path.Combine(folder.FullName, "SpotifyRadio-install.json")) ||
-            File.Exists(Path.Combine(folder.Parent.FullName, "SpotifyRadio-install.json"))))
+            HasManifest(folder.FullName) || HasManifest(folder.Parent.FullName)))
             folder = folder.Parent;
-        return File.Exists(Path.Combine(folder.FullName, "SpotifyRadio-install.json")) ||
-               File.Exists(Path.Combine(folder.FullName, "bin", "SpotifyRadio-install.json")) ||
+        return HasManifest(folder.FullName) || HasManifest(Path.Combine(folder.FullName, "bin")) ||
                RunnerIdentity.HasRunner(folder.FullName) ||
                RunnerIdentity.HasRunner(Path.Combine(folder.FullName, "bin")) ? folder.FullName : null;
     }
@@ -1106,7 +1128,13 @@ sealed class Setup : Form
         changing = false;
         RememberPaths();
         if (report) status.Text = layout.viceHook || layout.vise
-            ? T("Installation detected.", "Instalación detectada.")
+            ? layout.legacy ? T("An older version is installed. Click Update to change it to TheBigRadVIo.",
+                                "Hay una versión anterior instalada. Pulsa Actualizar para cambiarla a TheBigRadVIo.")
+            : layout.installed ? T("Installation detected.", "Instalación detectada.")
+            : String.IsNullOrWhiteSpace(game.Text)
+                ? T("Runner found. Choose your GTA VI folder (the one with data.rpf), then click Install.",
+                    "Runner encontrado. Elige la carpeta de GTA VI (la que contiene data.rpf) y pulsa Instalar.")
+                : T("Runner found. Click Install.", "Runner encontrado. Pulsa Instalar.")
             : T("Install a compatible loader before installing or updating the mod.", "Instala un cargador compatible antes de instalar o actualizar el mod.");
     }
 
@@ -1114,8 +1142,8 @@ sealed class Setup : Form
     {
         if (busy || layout == null) return;
         if (action == "uninstall" && MessageBox.Show(this,
-            T("Remove Spotify Radio from this runner? Original resources are restored only if this is the last verified owner and both original backups are available.",
-              "¿Desinstalar Spotify Radio de este runner? Los recursos originales se restauran solo si es el último propietario verificado y están disponibles los dos respaldos originales."),
+            T("Remove TheBigRadVIo from this runner? Original resources are restored only if this is the last verified owner and both original backups are available.",
+              "¿Desinstalar TheBigRadVIo de este runner? Los recursos originales se restauran solo si es el último propietario verificado y están disponibles los dos respaldos originales."),
             uninstall.Text, MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
         string actionSource = AudioSourceName(layout == null ? "app" : layout.sourceMode);
         if (action == "audio" && MessageBox.Show(this,
@@ -1214,7 +1242,7 @@ sealed class Setup : Form
             case 24: return T("Assign only " + app + " to an alternate output in the mixer, then scan again.", "Asigna solo " + app + " a una salida alternativa en el mezclador y vuelve a detectar.");
             case 25: return T("Verify the alternate output is physically silent, then choose Confirm and test.", "Comprueba que la salida alternativa no se oiga físicamente y pulsa Confirmar y probar.");
             case 26: return T("Keep " + app + " on one silent alternate output and confirm it again.", "Deja " + app + " en una sola salida alternativa silenciosa y vuelve a confirmarla.");
-            case 28: return T("Connect a separate silent output before setting up Spotify Radio.", "Conecta una salida alternativa silenciosa antes de configurar Spotify Radio.");
+            case 28: return T("Connect a separate silent output before setting up TheBigRadVIo.", "Conecta una salida alternativa silenciosa antes de configurar TheBigRadVIo.");
             case 30: return T(app + " capture failed. Check playback, Windows audio support and export diagnostics if it persists.", "Falló la captura de " + app + ". Comprueba la reproducción y el audio de Windows. Si persiste, exporta un diagnóstico.");
             case 31: return T("The playback device failed. Select your usual Windows output and retry.", "Falló la salida de reproducción. Selecciona tu salida habitual de Windows y reintenta.");
             case 32: return T("The audio route changed during the test. Rescan and repeat setup.", "La ruta de audio cambió durante la prueba. Vuelve a detectarla y configurar el audio.");
@@ -1222,8 +1250,8 @@ sealed class Setup : Form
                 app + " se detectó, pero la captura fue silenciosa. Reproduce una canción y revisa su volumen.");
             case 34: return T(app + " was captured, but Windows did not play the test. Check the main output.",
                 "Se capturó " + app + ", pero Windows no reprodujo la prueba. Revisa la salida principal.");
-            case 35: return T("The Spotify Radio helper could not return to the main output. Check its assignment in the Windows mixer.",
-                              "El auxiliar de Spotify Radio no pudo volver a la salida principal. Revisa su asignación en el mezclador de Windows.");
+            case 35: return T("The TheBigRadVIo helper could not return to the main output. Check its assignment in the Windows mixer.",
+                              "El auxiliar de TheBigRadVIo no pudo volver a la salida principal. Revisa su asignación en el mezclador de Windows.");
             default: return T("Audio check failed. See the details or export a diagnostic report.", "Falló la comprobación de audio. Revisa los detalles o exporta un diagnóstico.");
         }
     }
@@ -1264,7 +1292,7 @@ sealed class Setup : Form
         if (busy || layout == null) return;
         using (var dialog = new SaveFileDialog {
             Title = T("Save privacy-filtered diagnostics", "Guardar diagnóstico sin datos personales"),
-            Filter = "JSON (*.json)|*.json", FileName = "SpotifyRadio-diagnostics.json",
+            Filter = "JSON (*.json)|*.json", FileName = "TheBigRadVIo-diagnostics.json",
             RestoreDirectory = true
         }) {
             if (dialog.ShowDialog(this) != DialogResult.OK) return;
@@ -1306,14 +1334,14 @@ sealed class Setup : Form
         else if (message.Contains("Close the game runner")) status.Text = T("Close the runner and its helpers, then retry. You can leave Spotify open.", "Cierra el runner y sus auxiliares. Puedes dejar Spotify abierto.");
         else if (message.Contains("Choose an existing music folder"))
             status.Text = T("Select an existing music folder and try again.", "Elige una carpeta de música existente y vuelve a intentarlo.");
-        else if (message.Contains("SpotifyRadio.ini changed while saving"))
+        else if (message.Contains("TheBigRadVIo.ini changed while saving"))
             status.Text = T("The INI changed while saving the source. Try again.", "El INI cambió al guardar la fuente. Vuelve a intentarlo.");
         else if (message.Contains("Choose ViceHook") || message.Contains("Choose the new mod loader"))
             status.Text = T("Select ViceHook or VISE to continue.", "Elige ViceHook o VISE para continuar.");
-        else if (message.Contains("SpotifyRadio.ini changed while preparing"))
+        else if (message.Contains("TheBigRadVIo.ini changed while preparing"))
             status.Text = T("The INI changed while preparing the migration. Try again.", "El INI cambió mientras se preparaba la migración. Vuelve a intentarlo.");
-        else if (message.Contains("Update Spotify Radio first"))
-            status.Text = T("Update Spotify Radio before removing the experimental helper.", "Actualiza Spotify Radio antes de retirar el auxiliar experimental.");
+        else if (message.Contains("Update TheBigRadVIo first"))
+            status.Text = T("Update TheBigRadVIo before removing the experimental helper.", "Actualiza TheBigRadVIo antes de retirar el auxiliar experimental.");
         else if (message.Contains("runner installation manifest is missing"))
             status.Text = T("The runner manifest is missing. Shared resources were kept.", "Falta el manifiesto del runner. Se conservaron los recursos compartidos.");
         else if (message.Contains("Selected mod loader") || message.Contains("registered mod loader") || message.Contains("No compatible mod loader"))
@@ -1353,7 +1381,7 @@ sealed class Setup : Form
             string bin = Path.Combine(path, "bin"), mods = Path.Combine(bin, "mods");
             string vice = Path.Combine(mods, "ViceHook.dll"), vise = Path.Combine(bin, "vise_core.dll");
             string proxy = Path.Combine(bin, "xinput1_4.dll"), runner = Path.Combine(bin, "larp.exe");
-            string registered = Path.Combine(bin, "SpotifyRadio-install.json"), renamed = Path.Combine(bin, "renamed-runner.exe");
+            string registered = Path.Combine(bin, "TheBigRadVIo-install.json"), renamed = Path.Combine(bin, "renamed-runner.exe");
             string paths = Path.Combine(path,"installer-paths.json"), game = Path.Combine(path,"Mi juego");
             string data = Path.Combine(game,"data"), ttdb = Path.Combine(data,"ttdb"), ui = Path.Combine(ttdb,"ui");
             string artwork = Path.Combine(ui,"ttdb_ui.ttpf"), dataRpf = Path.Combine(game,"data.rpf");
@@ -1438,7 +1466,7 @@ sealed class Setup : Form
             }
         }
         bool first;
-        using (var instance = new Mutex(true, @"Local\SpotifyRadioGraphicalSetup", out first)) {
+        using (var instance = new Mutex(true, @"Local\TheBigRadVIoGraphicalSetup", out first)) {
             if (!first) return 0;
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);

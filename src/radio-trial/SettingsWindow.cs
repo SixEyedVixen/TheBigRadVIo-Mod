@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// SettingsWindow.cs  --  the tray icon and settings window of SpotifyRadioMetadata.exe.
+// SettingsWindow.cs  --  the tray icon and settings window of TheBigRadVIoMetadata.exe.
 //
-// The window edits SpotifyRadio.ini. The plugin and both helpers notice the change and apply it while the game runs;
+// The window edits TheBigRadVIo.ini. The plugin and both helpers notice the change and apply it while the game runs;
 // the few settings marked * are read once when the game starts. Unknown keys and comments in the file are kept.
 using System;
 using System.Collections.Generic;
@@ -25,10 +25,10 @@ internal sealed class SettingsTray : IDisposable {
         this.saved=saved;
         var menu=new ContextMenuStrip();
         menu.Items.Add("Settings…",null,(s,e)=>Open());
-        menu.Items.Add("Open SpotifyRadio.ini",null,(s,e)=>Launch(Path.Combine(folder,"SpotifyRadio.ini")));
+        menu.Items.Add("Open TheBigRadVIo.ini",null,(s,e)=>Launch(Path.Combine(folder,"TheBigRadVIo.ini")));
         menu.Items.Add("Open mods folder",null,(s,e)=>Launch(folder));
         icon=new NotifyIcon {
-            Text="Spotify Radio "+Brand.Version,
+            Text="TheBigRadVIo "+Brand.Version,
             ContextMenuStrip=menu,
             Visible=true,
         };
@@ -112,8 +112,8 @@ internal sealed class SettingsWindow : Form {
     internal SettingsWindow(string folder,Action saved) {
         this.folder=folder;
         this.saved=saved;
-        ini=Path.Combine(folder,"SpotifyRadio.ini");
-        Text="Spotify Radio settings";
+        ini=Path.Combine(folder,"TheBigRadVIo.ini");
+        Text="TheBigRadVIo settings";
         try { Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch(Exception) {}
         StartPosition=FormStartPosition.CenterScreen;
         AutoScaleMode=AutoScaleMode.Dpi;
@@ -163,11 +163,11 @@ internal sealed class SettingsWindow : Form {
 
         Add("Controls","Controls on","Controls","Enabled","1",Kind.Flag,restart:true);
         Add("Controls","Controller layout","Controls","Preset","Standard",Kind.Choice,
-            values:new[]{"Standard","Classic","Custom"},names:new[]{"Standard","Classic (B / X skip)","Custom (SpotifyRadio.ini)"},
+            values:new[]{"Standard","Classic","Custom"},names:new[]{"Standard","Classic (B / X skip)","Custom (TheBigRadVIo.ini)"},
             note:"Standard: RB/LB skip, L3 play/pause (hold: repeat), Y/B volume, RT/LT seek, R3 shuffle, X source.");
         Add("Controls","Controls with the wheel closed (View + button)","Controls","AnytimeChords","0",Kind.Flag);
-        Add("Controls","Radio volume for the game's own stations","RadioVolume","Enabled","1",Kind.Flag,
-            note:"On the open wheel: Y / B, or Up / Down while holding Q.");
+        Add("Controls","Volume slider on the radio wheel","RadioVolume","Enabled","1",Kind.Flag,
+            note:"Hold D-Pad Left or Q, then press up or down.");
         Add("Controls","Seek step (seconds)","Controls","SeekSeconds","10",Kind.Whole,1,120);
 
         Add("Vehicle","Tune to the station when getting in","Vehicle","AutoTune","1",Kind.Flag);
@@ -388,7 +388,7 @@ internal sealed class SettingsWindow : Form {
             return false;
         }
         if(mode=="external" && String.IsNullOrWhiteSpace(UpdateCheck.Option(folder,"Source","ExecutablePath",""))) {
-            status.Text="External app needs ExecutablePath in SpotifyRadio.ini.";
+            status.Text="External app needs ExecutablePath in TheBigRadVIo.ini.";
             return false;
         }
         int changed=0, restart=0;
@@ -397,7 +397,7 @@ internal sealed class SettingsWindow : Form {
             var value=Value(field);
             if(String.Equals(value,field.Loaded,StringComparison.Ordinal))continue;
             if(changed==0 && !IniEncoding.EnsureUnicode(ini) || !WritePrivateProfileString(field.Section,field.Key,value,ini)) {
-                status.Text="Could not write SpotifyRadio.ini.";
+                status.Text="Could not write TheBigRadVIo.ini.";
                 return false;
             }
             field.Loaded=value;

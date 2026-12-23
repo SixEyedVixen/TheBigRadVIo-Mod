@@ -2,7 +2,7 @@
 #include "SpatialMix.h"
 #include "SpatialSettings.h"
 
-namespace spotify_radio {
+namespace bigradvio {
 class SpatialProcessor {
 public:
     explicit SpatialProcessor(SpatialSettings config) : settings(config),

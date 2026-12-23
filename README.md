@@ -15,10 +15,10 @@ Custom in-game radio mod for **GTA VI** (Xbox Series build `1.0.2.1`) on **VODKA
   - **YouTube Music via `ytm-rs`** (`Mode=ytmrs`) — reads Windows media session + window title with its own `[YTMRs]` volume, autoplay, and popup settings
   - **YouTube Music via YTMDesktop** (`Mode=ytmdesktop`) — reads GSMTC + window caption with its own `[YTMDesktop]` settings
   - **Local music folder** (`Mode=folder`) — MP3, FLAC, WAV, M4A, MP4, AAC, WMA, and OGG Vorbis with ReplayGain tags and background EBU R128 loudness caching (`loudness.txt`)
-- **Live tray settings window:** While the game runs, a system-tray icon opens a settings UI for source, volume, spatial audio, controls, vehicles, and display options. Edits to `SpotifyRadio.ini` (from the UI or a text editor) apply live without restarting.
+- **Live tray settings window:** While the game runs, a system-tray icon opens a settings UI for source, volume, spatial audio, controls, vehicles, and display options. Edits to `TheBigRadVIo.ini` (from the UI or a text editor) apply live without restarting.
 - **No virtual audio cable required:** When no `SilentEndpointId` is saved, the mod lowers the player to `0.1%` in the Windows Volume Mixer while capturing it cleanly in 32-bit float and boosting it back — restoring the original mixer level on source switch, exit, or next launch after a crash. (A saved `SilentEndpointId` still uses the dedicated silent-output method.)
 - **Spatial audio & devices:** Shared ViceHook / VISE spatial mixer with configurable interior/exterior gain, low-pass cutoff, and exterior range (default `35 m`). Works inside vehicles, in stereo through headphones/AirPods, and in 3D world space from portable radios/speakers.
-- **Native radio-wheel integration:** Live title and artist updates right inside the original wheel (even while it stays open), custom station name (`[Station] Name`), and custom artwork (`logo.png` beside `SpotifyRadio.ini`). Follows WKTT automatically even when more than 22 stations are unlocked or the count changes mid-session.
+- **Native radio-wheel integration:** Live title and artist updates right inside the original wheel (even while it stays open), custom station name (`[Station] Name`), and custom artwork (`logo.png` beside `TheBigRadVIo.ini`). Follows WKTT automatically even when more than 22 stations are unlocked or the count changes mid-session.
 - **Vehicles & world immersion:** Auto-tune on vehicle entry (`AutoTune=1`), double-tap exit (`F` / `Y` / `Triangle`) to keep the radio playing outside (`OutsidePlayback=DoubleTap`), and nearby NPC traffic randomly playing the station (`NpcRadio=1`, `NpcChance=10`).
 - **Controller & keyboard presets:** Works with XInput pads plus native DualSense, DualSense Edge, and DualShock 4. Includes `Standard`, `Classic`, and `Custom` presets, seek, track repeat, shuffle, in-game source cycling, optional `AnytimeChords`, and a compact control/status HUD (`[Card] Hud=1`).
 - **Auto-launch & update check:** Optional player auto-launch (`LaunchPlayer=1`) and once-a-day GitHub release check (`[Updates] Check=1`).
@@ -31,9 +31,9 @@ Requires **Windows x64**, game resources for build `1.0.2.1` (`1794606036`, `0x0
 
 | Runner | Installer | Notes |
 | --- | --- | --- |
-| **VODKA** (upstream & custom forks) | Auto-detected (`vodka.exe`) | `ViceHook.dll` sorts before `zSpotifyRadioTrial.dll` and is treated as the ASI host automatically. |
-| **Larp More Better (`v0.6.3`)** | Auto-detected (`larp.exe`) | `ViceHook.dll` loads before `zSpotifyRadioTrial.dll`. If you run `.asi` mods beside `ViceHook.dll`, set `LARP_PLUGIN_HOST=ViceHook.dll`. With VISE, avoid `winmm.dll` proxy clashes with LMB's MFG Unlocker. |
-| **Tequila (`main`)** | Auto-detected (`tequila.exe`) | `ViceHook.dll` is in `ASI_HOSTS` and loads before `zSpotifyRadioTrial.dll`. If using `mods\load-order.txt`, list `ViceHook.dll` first. |
+| **VODKA** (upstream & custom forks) | Auto-detected (`vodka.exe`) | `ViceHook.dll` sorts before `zTheBigRadVIo.dll` and is treated as the ASI host automatically. |
+| **Larp More Better (`v0.6.3`)** | Auto-detected (`larp.exe`) | `ViceHook.dll` loads before `zTheBigRadVIo.dll`. If you run `.asi` mods beside `ViceHook.dll`, set `LARP_PLUGIN_HOST=ViceHook.dll`. With VISE, avoid `winmm.dll` proxy clashes with LMB's MFG Unlocker. |
+| **Tequila (`main`)** | Auto-detected (`tequila.exe`) | `ViceHook.dll` is in `ASI_HOSTS` and loads before `zTheBigRadVIo.dll`. If using `mods\load-order.txt`, list `ViceHook.dll` first. |
 
 ---
 
@@ -50,14 +50,14 @@ Requires **Windows x64**, game resources for build `1.0.2.1` (`1794606036`, `0x0
 
 ## Quick Start
 
-1. Download **`SpotifyRadioSetup.exe`** (or **`SpotifyRadio-<version>.zip`**) from [Releases](https://github.com/SixEyedVixen/TheBigRadVIo-Mod/releases/latest).
-2. Close your game runner (`vodka.exe`, `larp.exe`, or `tequila.exe`) and any Spotify Radio helper processes, then run **`SpotifyRadioSetup.exe`**.
+1. Download **`TheBigRadVIoSetup.exe`** (or **`TheBigRadVIo-<version>.zip`**) from [Releases](https://github.com/SixEyedVixen/TheBigRadVIo-Mod/releases/latest).
+2. Close your game runner (`vodka.exe`, `larp.exe`, or `tequila.exe`) and any TheBigRadVIo helper processes, then run **`TheBigRadVIoSetup.exe`**.
    - The installer bundles its own Node.js runtime — no Node.js, Git, or Visual Studio needed.
 3. Select your runner folder (and game folder if prompted), pick **ViceHook** or **VISE**, and choose your music source.
 4. Click **Install** (or **Update** / **Change loader**).
 5. Launch the game and tune to the custom station on the radio wheel. Use the system-tray icon anytime to adjust settings live.
 
-To uninstall, close the runner and click **Uninstall** in `SpotifyRadioSetup.exe` — verified original game resources are restored automatically when no registered runner still uses them.
+To uninstall, close the runner and click **Uninstall** in `TheBigRadVIoSetup.exe` — verified original game resources are restored automatically when no registered runner still uses them.
 
 See [INSTALL.txt](INSTALL.txt) for the full bilingual (English / Spanish) guide.
 
@@ -67,24 +67,25 @@ See [INSTALL.txt](INSTALL.txt) for the full bilingual (English / Spanish) guide.
 
 Controls apply while the game is focused and the custom station is selected and highlighted on the open radio wheel. Keyboard shortcuts also work anytime with **`Ctrl+Alt`**.
 
-| Action | Controller (`Standard`) | PlayStation | Keyboard |
+| Action | `Classic` (new installs) | `Standard` | Keyboard |
 | --- | --- | --- | --- |
-| Next / Previous track | `RB` / `LB` | `R1` / `L1` | `L` / `J` |
+| Next / Previous track | `B` / `X` | `RB` / `LB` | `L` / `J` |
 | Play / Pause *(hold 2 s: repeat)* | `L3` | `L3` | `K` |
-| Volume Up / Down | `Y` / `B` | `Triangle` / `Circle` | `U` / `M` |
-| Seek Forward / Back | `RT` / `LT` | `R2` / `L2` | `]` / `[` |
+| Volume Up / Down | hold `D-Pad Left` + `Up` / `Down` | the same, or `Y` / `B` | `U` / `M` |
+| Seek Forward / Back | `RT` / `LT` | `RT` / `LT` | `]` / `[` |
 | Toggle Shuffle | `R3` | `R3` | `Home` |
-| Cycle Source | `X` | `Square` | `Page Down` |
+| Cycle Source | `View` | `X` | `Page Down` |
 
-On any **other** station, hold **`D-Pad Left`** or **`Q`** (the radio wheel) and press **`Y` / `B`** or **`Up` / `Down`** to change the volume of the game's own radio in steps of 10%. If you also have the separate `RadioVolume.asi` plugin, that one is used instead.
+**Volume slider:** on **any** station, hold **`D-Pad Left`** and press **`D-Pad Up` / `Down`**, or hold **`Q`** and press **`Up` / `Down`**. A slider under the song shows the level. On the game's stations it changes the game's own radio volume in steps of 10%, and `Y` / `B` work too. If you also have the separate `RadioVolume.asi` plugin, that one is used instead.
 
-- Set `Preset=Classic` for the legacy `B` / `X` layout, or `Preset=Custom` to define your own masks in `[Controls]`.
+- PlayStation pads use the same positions (`B` is Circle, `X` is Square, `Y` is Triangle, `View` is Share / Create).
+- Set `Preset=Standard` for the `RB` / `LB` layout, or `Preset=Custom` to define your own masks in `[Controls]`.
 - Set `AnytimeChords=1` to control playback with the wheel closed by holding **`View` / `Share`**.
 - Manual on-foot receiver toggles: **`Ctrl+Shift+H`** (headphones) and **`Ctrl+Shift+P`** (portable radio/speaker).
 
 ---
 
-## Key Settings (`mods\SpotifyRadio.ini`)
+## Key Settings (`mods\TheBigRadVIo.ini`)
 
 Most options apply **live** while playing (toggling `[Controls] Enabled` or `[PersonalRadio] Enabled` requires a restart):
 
@@ -108,7 +109,7 @@ Most options apply **live** while playing (toggling `[Controls] Enabled` or `[Pe
 ## Troubleshooting & Building
 
 - **No audio from Spotify / YTMDesktop / `ytm-rs`:** Confirm the player is actively outputting audio, isn't muted inside the app itself, and (if using a saved `SilentEndpointId`) is still routed to that silent device.
-- **Station stuck on WKTT / silent:** Make sure your game build is `1.0.2.1` (`1794606036`) and check `mods\SpotifyRadioDesktop.log` / `mods\SpotifySpatialAudio.log`. On Tequila, verify `ViceHook.dll` loads before `zSpotifyRadioTrial.dll`.
+- **Station stuck on WKTT / silent:** Make sure your game build is `1.0.2.1` (`1794606036`) and check `mods\TheBigRadVIoDesktop.log` / `mods\TheBigRadVIoAudio.log`. On Tequila, verify `ViceHook.dll` loads before `zTheBigRadVIo.dll`.
 - **Station never appears on Larp More Better or Tequila (`2.1.0-ytmrs.4` and older):** the runner's `LARP_TTAS_SPINFIX` option stopped the mod from starting. Update to `2.1.0-ytmrs.5`. To stay on an older version, turn the option off instead; in Larp More Better, add this at the end of `lmb.toml`:
 
   ```toml

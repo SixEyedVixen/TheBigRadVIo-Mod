@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.2.0
+
+- **The mod is now called TheBigRadVIo.** Its files, folders, logs, settings window and installer use the new name, with a new logo. **Update** in the new installer renames an existing installation and keeps your settings; the previous names are listed in `Install.mjs`. If you copied the files by hand, delete the old `zSpotifyRadioTrial.dll` (or `SpotifyRadioVise.asi`), `SpotifySpatialAudio.exe` and `SpotifyRadioMetadata.exe`, and rename `SpotifyRadio.ini` to `TheBigRadVIo.ini`. The station that plays Spotify is still called Spotify Radio on the wheel.
+- Versions are plain numbers from here on (2.2.0 instead of 2.1.0-ytmrs.6).
+- **Volume slider on the radio wheel.** While the wheel is open, a slider under the song shows the volume of the station: the game's media volume on its own stations, the source's own volume (up to 200 %) on TheBigRadVIo. Hold **D-Pad Left** and press **D-Pad Up / Down**, or hold **Q** and press **Up / Down**. This works in every controller layout and replaces the corner strip from 2.1.0-ytmrs.4. **Y / B** still work on the game's stations.
+- New installs use the **Classic** layout: **B / X** skip tracks. In Standard, RB / LB skip tracks while the wheel also uses them to change station. Existing settings are kept.
+- The installer's runner **Browse** button now asks for `vodka.exe`, `larp.exe` or `tequila.exe` instead of a folder, says what is left to do, and finds the game folder from VODKA's and Larp More Better's own settings.
+
 ## 2.1.0-ytmrs.5
 
 - Fix the station never loading on **Larp More Better** and **Tequila** with their default settings. Both replace the game's lock routine at startup (`LARP_TTAS_SPINFIX`), which the mod took for an unknown game build and refused to start. It now recognizes the replacement and uses it. The log says so, or names the lock routine when it really is unknown.

@@ -37,7 +37,7 @@ function Median($sample) {
     $data = @($sample | Where-Object { $null -ne $_ } | Sort-Object)
     if ($data.Count) { [math]::Round($data[[math]::Floor($data.Count/2)],2) }
 }
-$cases = [ordered]@{'SpotifySpatialAudio.exe'='--self-test-spatial'; 'SpotifyRadioMetadata.exe'='--self-test'}
+$cases = [ordered]@{'TheBigRadVIoAudio.exe'='--self-test-spatial'; 'TheBigRadVIoMetadata.exe'='--self-test'}
 foreach ($name in $cases.Keys) {
     $samples = @{baseline=@(); candidate=@()}
     for ($run = -1; $run -lt $Runs; ++$run) {

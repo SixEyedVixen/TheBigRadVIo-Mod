@@ -7,12 +7,12 @@ $null = New-Item -ItemType Directory -Path "$game/data/ttdb/ui",$temp -Force
 $paths = @('data.rpf','data/ttdb/ui/ttdb_ui.ttpf')
 foreach ($name in $paths) {
     $from = Join-Path $GameFolder $name
-    if (Test-Path -LiteralPath "$from.spotify-radio-original") { $from += '.spotify-radio-original' }
+    if (Test-Path -LiteralPath "$from.thebigradvio-original") { $from += '.thebigradvio-original' }
     Copy-Item -LiteralPath $from -Destination (Join-Path $game $name)
 }
 function Digest($file) { (Get-FileHash -LiteralPath $file).Hash }
 $original = $paths | ForEach-Object { Digest (Join-Path $game $_) }
-$exe = Join-Path $PSScriptRoot 'dist/SpotifyRadioSetup.exe'
+$exe = Join-Path $PSScriptRoot 'dist/TheBigRadVIoSetup.exe'
 $assembly = [Reflection.Assembly]::LoadFrom($exe)
 $driver = [Activator]::CreateInstance($assembly.GetType('Engine'), $true)
 $processSource = Join-Path $work 'ProcessFixture.cs'
@@ -54,10 +54,10 @@ try {
         $status = RunEngine 'status' $root $null | ConvertFrom-Json
         if (!$status.installed) { throw 'Installation status not detected.' }
         $patch = $paths | ForEach-Object { Digest (Join-Path $game $_) }
-        Add-Content -LiteralPath "$mods/SpotifyRadio.ini" -Value '# fixture user setting'
-        $ini = Digest "$mods/SpotifyRadio.ini"
+        Add-Content -LiteralPath "$mods/TheBigRadVIo.ini" -Value '# fixture user setting'
+        $ini = Digest "$mods/TheBigRadVIo.ini"
         RunEngine 'update' $root $null
-        if ((Digest "$mods/SpotifyRadio.ini") -ne $ini -or
+        if ((Digest "$mods/TheBigRadVIo.ini") -ne $ini -or
             (Compare-Object $patch ($paths | ForEach-Object { Digest (Join-Path $game $_) }))) {
             throw 'Update changed configuration or resources.'
         }
@@ -70,7 +70,7 @@ try {
                     if ($_.Exception.Message -notmatch 'Setup stopped before making changes') { throw }
                     $blocked = $true
                 }
-                if (!$blocked -or (Digest "$mods/SpotifyRadio.ini") -ne $ini) { throw 'Audio setup was not blocked.' }
+                if (!$blocked -or (Digest "$mods/TheBigRadVIo.ini") -ne $ini) { throw 'Audio setup was not blocked.' }
             } finally {
                 if (!$fake.HasExited) { Stop-Process -Id $fake.Id }
             }
@@ -78,8 +78,8 @@ try {
         Remove-Item -LiteralPath "$mods/ViceHook.dll"
         RunEngine 'uninstall' $root $null
         if ((Compare-Object $original ($paths | ForEach-Object { Digest (Join-Path $game $_) })) -or
-            (Digest "$mods/OtherMod.asi") -ne $other -or (Digest "$mods/SpotifyRadio.ini") -ne $ini -or
-            (Compare-Object @('OtherMod.asi', 'SpotifyRadio.ini') @(Get-ChildItem $mods -Name))) {
+            (Digest "$mods/OtherMod.asi") -ne $other -or (Digest "$mods/TheBigRadVIo.ini") -ne $ini -or
+            (Compare-Object @('OtherMod.asi', 'TheBigRadVIo.ini') @(Get-ChildItem $mods -Name))) {
             throw 'Uninstall did not preserve the independent mod and original resources.'
         }
         Write-Host "Verified $kind layout."

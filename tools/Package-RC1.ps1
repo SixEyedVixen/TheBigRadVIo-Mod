@@ -1,10 +1,10 @@
 $ErrorActionPreference = 'Stop'
 $project = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $build = (Resolve-Path -LiteralPath (Join-Path $project 'build')).Path
-$installer = Join-Path $project 'installer/dist/SpotifyRadioSetup.exe'
+$installer = Join-Path $project 'installer/dist/TheBigRadVIoSetup.exe'
 $mods = Join-Path $project 'build/mods'
 if (-not (Test-Path -LiteralPath $installer)) { throw 'Build the installer before packaging.' }
-$binaryNames = @('zSpotifyRadioTrial.dll', 'SpotifyRadioVise.asi', 'SpotifySpatialAudio.exe', 'SpotifyRadioMetadata.exe', 'SpotifyRadio.ini')
+$binaryNames = @('zTheBigRadVIo.dll', 'TheBigRadVIoVise.asi', 'TheBigRadVIoAudio.exe', 'TheBigRadVIoMetadata.exe', 'TheBigRadVIo.ini')
 foreach ($name in $binaryNames) {
     if (-not (Test-Path -LiteralPath (Join-Path $mods $name))) { throw "Missing compiled payload: $name" }
 }
@@ -13,9 +13,9 @@ $stamp = [Guid]::NewGuid().ToString('N')
 $stage = Join-Path $build ('rc1-package-stage-' + $stamp)
 $source = Join-Path $stage 'source'
 $package = Join-Path $stage 'package'
-$archiveName = 'SpotifyRadio-v2.0.0-rc.1-PR5-Community.zip'
+$archiveName = 'TheBigRadVIo-v2.0.0-rc.1-PR5-Community.zip'
 $archive = Join-Path $build $archiveName
-$sourceZip = Join-Path $stage 'SpotifyRadio-source.zip'
+$sourceZip = Join-Path $stage 'TheBigRadVIo-source.zip'
 $resolvedStage = [IO.Path]::GetFullPath($stage)
 if (-not $resolvedStage.StartsWith($build + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
     throw 'Temporary package path escaped the build directory.'
@@ -37,8 +37,8 @@ try {
     Copy-Item -LiteralPath (Join-Path $project 'installer/third-party') -Destination (Join-Path $source 'installer') -Recurse
     Compress-Archive -Path (Join-Path $source '*') -DestinationPath $sourceZip -CompressionLevel Optimal
 
-    Copy-Item -LiteralPath $installer -Destination (Join-Path $package 'SpotifyRadioSetup.exe')
-    Copy-Item -LiteralPath $sourceZip -Destination (Join-Path $package 'SpotifyRadio-source.zip')
+    Copy-Item -LiteralPath $installer -Destination (Join-Path $package 'TheBigRadVIoSetup.exe')
+    Copy-Item -LiteralPath $sourceZip -Destination (Join-Path $package 'TheBigRadVIo-source.zip')
     foreach ($name in $binaryNames) {
         Copy-Item -LiteralPath (Join-Path $mods $name) -Destination (Join-Path $package "binaries/mods/$name")
     }
@@ -49,7 +49,7 @@ try {
         Copy-Item -LiteralPath (Join-Path $project "docs/$name") -Destination (Join-Path $package 'docs')
     }
     $entries = @()
-    foreach ($relative in @('SpotifyRadioSetup.exe', 'SpotifyRadio-source.zip') +
+    foreach ($relative in @('TheBigRadVIoSetup.exe', 'TheBigRadVIo-source.zip') +
         ($binaryNames | ForEach-Object { "binaries/mods/$_" })) {
         $file = Join-Path $package $relative
         $entries += ('{0}  {1}' -f (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant(), $relative.Replace('\', '/'))
@@ -63,10 +63,10 @@ try {
     $zip = [IO.Compression.ZipFile]::OpenRead($archive)
     try {
         $entryNames = @($zip.Entries | ForEach-Object { $_.FullName.Replace('\', '/') })
-        foreach ($required in @('SpotifyRadioSetup.exe', 'SpotifyRadio-source.zip', 'SHA256SUMS.txt', 'INSTALL.txt',
-                                'binaries/mods/zSpotifyRadioTrial.dll', 'binaries/mods/SpotifyRadioVise.asi',
-                                'binaries/mods/SpotifySpatialAudio.exe', 'binaries/mods/SpotifyRadioMetadata.exe',
-                                'binaries/mods/SpotifyRadio.ini', 'docs/PR5-sardinecat-integration.md')) {
+        foreach ($required in @('TheBigRadVIoSetup.exe', 'TheBigRadVIo-source.zip', 'SHA256SUMS.txt', 'INSTALL.txt',
+                                'binaries/mods/zTheBigRadVIo.dll', 'binaries/mods/TheBigRadVIoVise.asi',
+                                'binaries/mods/TheBigRadVIoAudio.exe', 'binaries/mods/TheBigRadVIoMetadata.exe',
+                                'binaries/mods/TheBigRadVIo.ini', 'docs/PR5-sardinecat-integration.md')) {
             if ($required -notin $entryNames) { throw "Package entry is missing: $required" }
         }
     } finally { $zip.Dispose() }

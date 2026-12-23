@@ -18,8 +18,8 @@ El observador de potencia y volumen comparte los callbacks existentes de interfa
 
 1. Cierra VODKA y su launcher. En el instalador experimental, elige **Actualizar** para el cargador que estás probando.
 2. Selecciona Spotify, YTMDesktop, ytm-rs o música local como antes. Para que YTMDesktop o ytm-rs arranquen una sesión inicialmente pausada al sintonizar, activa su opción de reproducción automática en el instalador.
-3. Con el personaje a pie, cambia de una estación de stock a Spotify Radio en **Headgear/Auriculares**. Comprueba estéreo y título/artista mientras cambia la pista. Para el portátil, párate junto a la radio o parlante, selecciona Spotify Radio en ese dispositivo y prueba encendido, apagado, los tres niveles y distancia.
-4. Acércate y aléjate del punto de sintonía, luego entra y sal de un vehículo. Comprueba que cada origen toma el relevo sin duplicar la música ni cambiar el volumen maestro. Haz la misma prueba con el otro cargador y guarda, si falla, el log del loader y los dos logs de Spotify Radio.
+3. Con el personaje a pie, cambia de una estación de stock a TheBigRadVIo en **Headgear/Auriculares**. Comprueba estéreo y título/artista mientras cambia la pista. Para el portátil, párate junto a la radio o parlante, selecciona TheBigRadVIo en ese dispositivo y prueba encendido, apagado, los tres niveles y distancia.
+4. Acércate y aléjate del punto de sintonía, luego entra y sal de un vehículo. Comprueba que cada origen toma el relevo sin duplicar la música ni cambiar el volumen maestro. Haz la misma prueba con el otro cargador y guarda, si falla, el log del loader y los dos logs de TheBigRadVIo.
 
 Como respaldo a pie, **Ctrl+Shift+H** alterna auriculares y **Ctrl+Shift+P** alterna un emisor portátil en el punto actual. Estos atajos requieren que el juego tenga el foco y los controles estén activos. Para desactivar los dispositivos personales, cierra VODKA y usa `Enabled=0` en `[PersonalRadio]` del INI.
 

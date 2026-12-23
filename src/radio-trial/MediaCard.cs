@@ -41,9 +41,6 @@ internal sealed class MediaCard : Form {
     int hudSerial=-1;
     ulong hudUntil;
     string hudLine;
-    int stockLevel=-1; // the game's own radio volume while its strip shows, else -1
-    ulong stockUntil;
-    int stockSerial=-1;
     readonly System.Windows.Forms.Timer timer;
     readonly Font titleFont=new Font("Segoe UI",12,FontStyle.Bold,GraphicsUnit.Pixel);
     readonly Font bodyFont=new Font("Segoe UI",10,GraphicsUnit.Pixel);
@@ -99,7 +96,7 @@ internal sealed class MediaCard : Form {
     CardState LocalState() {
         if(localView==null) {
             try {
-                localMap=MemoryMappedFile.OpenExisting(@"Local\LarpRadioFolder-"+game.Id,MemoryMappedFileRights.Read);
+                localMap=MemoryMappedFile.OpenExisting(@"Local\TheBigRadVIo-Folder-"+game.Id,MemoryMappedFileRights.Read);
                 localView=localMap.CreateViewAccessor(0,824,MemoryMappedFileAccess.Read);
             } catch(IOException) {
                 if(localMap!=null)localMap.Dispose();
@@ -124,7 +121,7 @@ internal sealed class MediaCard : Form {
             next.Artist=ReadValue(Encoding.UTF8,metadata,160,96);
             string coverPath=ReadValue(Encoding.Unicode,metadata,256,520);
             // Only accept the deterministic path used by the local decoder for this user.
-            var directory=Path.GetFullPath(Path.Combine(Path.GetTempPath(),"SpotifyRadio"))+Path.DirectorySeparatorChar;
+            var directory=Path.GetFullPath(Path.Combine(Path.GetTempPath(),"TheBigRadVIo"))+Path.DirectorySeparatorChar;
             if(coverPath.StartsWith(directory,StringComparison.OrdinalIgnoreCase)&&
                 String.Equals(Path.GetExtension(coverPath),".png",StringComparison.OrdinalIgnoreCase)&&
                 Path.GetFileName(coverPath).StartsWith("cover-",StringComparison.OrdinalIgnoreCase)&&
@@ -147,7 +144,6 @@ internal sealed class MediaCard : Form {
         var foreground=GetForegroundWindow();
         uint owner;
         GetWindowThreadProcessId(foreground,out owner);
-        if(ShowStockVolume(foreground,owner==(uint)game.Id,now))return;
         if(owner!=(uint)game.Id || radio.ReadInt32(420)!=1 || tick==0 || tick>now || now-tick>500) {
             selected=false;
             if(Visible)Hide();
@@ -161,7 +157,10 @@ internal sealed class MediaCard : Form {
         var link=settings.Hud?control():null;
         if(link!=null) {
             int serial=link.Read(ControlLink.HudSerial);
-            if(hudSerial>=0 && serial!=hudSerial) {
+            int action=link.Read(ControlLink.LastAction);
+            // The slider under the radio wheel already shows a volume change made there.
+            bool onSlider=link.Read(ControlLink.Wheel)!=0 && (action==ControlLink.ActionVolumeUp||action==ControlLink.ActionVolumeDown);
+            if(hudSerial>=0 && serial!=hudSerial && !onSlider) {
                 hudUntil=now+2500;
                 visibleUntil=Math.Max(visibleUntil,hudUntil);
             }
@@ -204,42 +203,8 @@ internal sealed class MediaCard : Form {
         return true;
     }
 
-    // The volume of the game's own stations, changed from the radio wheel (StockRadioVolume.h). It shows in place of
-    // the card, which belongs to Spotify Radio. True while it is on screen.
-    bool ShowStockVolume(IntPtr window,bool focused,ulong now) {
-        var link=settings.Hud?control():null;
-        if(link==null) { stockLevel=-1; return false; }
-        int serial=link.Read(ControlLink.HudSerial);
-        if(stockSerial>=0 && serial!=stockSerial) {
-            bool stock=link.Read(ControlLink.LastAction)==ControlLink.ActionStockVolume;
-            stockUntil=stock ? now+2500 : 0;
-            if(stock)hudSerial=serial; // not an action of Spotify Radio
-        }
-        stockSerial=serial;
-        Rect client;
-        var origin=new PointNative();
-        if(!focused || now>=stockUntil || !GetClientRect(window,out client) || !ClientToScreen(window,ref origin) ||
-           !Place(client,origin)) { stockLevel=-1; return false; }
-        stockLevel=Math.Max(0,Math.Min(10,link.Read(ControlLink.StockVolume)));
-        if(!Visible)Show();
-        Invalidate();
-        return true;
-    }
-
-    void PaintStockVolume(Graphics graphics) {
-        graphics.ScaleTransform(ClientSize.Width/290f,ClientSize.Height/100f);
-        using(var panel=new SolidBrush(Brand.Surface))
-        using(var accent=new SolidBrush(Brand.Turquoise)) {
-            graphics.DrawString("Radio volume",titleFont,Brushes.White,new RectangleF(16,22,170,22),clipped);
-            graphics.DrawString(stockLevel*10+"%",titleFont,accent,new RectangleF(228,22,56,22),clipped);
-            graphics.FillRectangle(panel,16,56,258,8);
-            graphics.FillRectangle(accent,16,56,25.8f*stockLevel,8);
-        }
-    }
-
     protected override void OnPaint(PaintEventArgs e) {
         base.OnPaint(e);
-        if(stockLevel>=0) { PaintStockVolume(e.Graphics); return; }
         if(state==null)return;
         e.Graphics.ScaleTransform(ClientSize.Width/290f,ClientSize.Height/100f);
         using(var panel=new SolidBrush(Brand.Surface))
@@ -251,7 +216,7 @@ internal sealed class MediaCard : Form {
             e.Graphics.FillRectangle(panel,12,13,67,67);
             if(cover!=null)e.Graphics.DrawImage(cover,12,13,67,67);
             else if(stationArtwork!=null)e.Graphics.DrawImage(stationArtwork,12,13,67,67);
-            else e.Graphics.DrawString("Spotify Radio",smallFont,dim,new RectangleF(16,40,60,20),clipped);
+            else e.Graphics.DrawString("TheBigRadVIo",smallFont,dim,new RectangleF(16,40,60,20),clipped);
             e.Graphics.DrawString(state.Title,titleFont,Brushes.White,new RectangleF(90,15,190,21),clipped);
             e.Graphics.DrawString(state.Artist,bodyFont,dim,new RectangleF(90,36,190,18),clipped);
             long position=Math.Max(0,state.Position);

@@ -7,12 +7,12 @@ Base publicada: v1.1.3-pre-release, commit daf83cda070e458b1bbc59a2a01f267da7ab3
 ## Instalación en un entorno aislado
 
 1. Usa una copia de un runner LARP con ViceHook y una copia de los recursos del juego que coincidan con la revisión admitida por v1.1.3. El instalador parchea las copias de `data.rpf` y `data/ttdb/ui/ttdb_ui.ttpf` tras verificar SHA-256.
-2. Cierra el runner. Ejecuta `SpotifyRadioSetup.exe`, elige idioma, selecciona el runner y la carpeta de recursos y pulsa **Instalar**. Para una instalación gestionada anterior, pulsa **Actualizar**.
-3. Para Spotify de escritorio, sigue la prueba de salida que ofrece el instalador. Para música local, con el runner cerrado, abre `mods/SpotifyRadio.ini` (o `bin/mods/SpotifyRadio.ini`), elige `[Source] Mode=folder` y pon la ruta absoluta de tu carpeta musical en `Folder`. La música local prescinde de Spotify, Internet y de la salida silenciosa. Reinicia el runner para cambiar de fuente.
+2. Cierra el runner. Ejecuta `TheBigRadVIoSetup.exe`, elige idioma, selecciona el runner y la carpeta de recursos y pulsa **Instalar**. Para una instalación gestionada anterior, pulsa **Actualizar**.
+3. Para Spotify de escritorio, sigue la prueba de salida que ofrece el instalador. Para música local, con el runner cerrado, abre `mods/TheBigRadVIo.ini` (o `bin/mods/TheBigRadVIo.ini`), elige `[Source] Mode=folder` y pon la ruta absoluta de tu carpeta musical en `Folder`. La música local prescinde de Spotify, Internet y de la salida silenciosa. Reinicia el runner para cambiar de fuente.
 4. Con la estación seleccionada y el juego en primer plano, usa Ctrl+Alt+F6/F7/F8 para pausa, siguiente y anterior en modo local. Ctrl+Alt+F9/F10 ajusta la ganancia espacial. Las teclas y los botones XInput se configuran en [Controls]. El mando viene desactivado de fábrica.
 5. Cierra el juego y usa **Desinstalar** desde el mismo EXE. Conserva el INI personalizado. El instalador de esta compilación gestiona un runner por carpeta de recursos.
 
-Los binarios sueltos del ZIP sirven para inspección. El EXE gráfico incluye su runtime privado verificado de Node.js. El código fuente correspondiente del mod está en `SpotifyRadio-source.zip`. Para compilarlo ejecuta `build.cmd` con Visual Studio C++ x64 y Windows SDK. El instalador se recompila con `installer/Build.ps1` y el binario exacto de Node.js indicado en `installer/third-party/Node-runtime.txt`.
+Los binarios sueltos del ZIP sirven para inspección. El EXE gráfico incluye su runtime privado verificado de Node.js. El código fuente correspondiente del mod está en `TheBigRadVIo-source.zip`. Para compilarlo ejecuta `build.cmd` con Visual Studio C++ x64 y Windows SDK. El instalador se recompila con `installer/Build.ps1` y el binario exacto de Node.js indicado en `installer/third-party/Node-runtime.txt`.
 
 ## Cambios
 
@@ -51,8 +51,8 @@ El puente marca las escrituras con una secuencia par/impar. El selector existent
 
 ## Créditos y procedencia
 
-- Alex Guale Muñoz, proyecto original Spotify Radio y base de la integración.
-- Yannam-Builds, autor Git DeccanHYD, PR 3. Se seleccionaron el reproductor local y su puente del commit 2e1b3a3 y se adaptaron a Spotify Radio. La detección y la titularidad de recursos del fork se revisaron. El adaptador VISE se apartó al comprobar que su `nativeExists` devolvía la disponibilidad global de natives en lugar de verificar cada hash y que el cierre no resolvía el ciclo de vida de las fibras. La captura genérica, la marca ViceWave, GameSound, el editor, el registro en Windows y el overlay del fork quedaron fuera del paquete.
+- Alex Guale Muñoz, proyecto original TheBigRadVIo y base de la integración.
+- Yannam-Builds, autor Git DeccanHYD, PR 3. Se seleccionaron el reproductor local y su puente del commit 2e1b3a3 y se adaptaron a TheBigRadVIo. La detección y la titularidad de recursos del fork se revisaron. El adaptador VISE se apartó al comprobar que su `nativeExists` devolvía la disponibilidad global de natives en lugar de verificar cada hash y que el cierre no resolvía el ciclo de vida de las fibras. La captura genérica, la marca ViceWave, GameSound, el editor, el registro en Windows y el overlay del fork quedaron fuera del paquete.
 - Yuykkk, commit 863adb9404a419c78c5242b40d9d8a31de3ea66a. Se incorporó la activación optativa de avisos, con dos ajustes y conservación de la secuencia en silencios temporales. Se mantuvo la autoría en Git.
 - ViceHook y LarpCity aportan el ecosistema de carga. VISE, de letilav0, y VODKA, de skuza-oss, se consultaron como referencia y se distribuyen por separado. El ZIP incluye GPL-3.0 y los avisos del Node.js privado. El código de Node.js 26.14.0 se obtiene de https://nodejs.org/dist/v26.14.0/node-v26.14.0.tar.xz.
 

@@ -2,7 +2,7 @@
 // Loudness.h  --  ITU-R BS.1770 integrated loudness and the loudness.txt cache for local music.
 //
 // Files without ReplayGain tags are measured once in the background. The result is stored as a gain to the
-// ReplayGain 2.0 reference (-18 LUFS) next to SpotifyRadio.ini, keyed by path, size and modification time.
+// ReplayGain 2.0 reference (-18 LUFS) next to TheBigRadVIo.ini, keyed by path, size and modification time.
 #pragma once
 #include <windows.h>
 #include <algorithm>

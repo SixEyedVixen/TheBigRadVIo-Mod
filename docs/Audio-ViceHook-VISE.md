@@ -13,9 +13,9 @@ La versión anterior leía la ganancia, la posición dentro o fuera, la atenuaci
 ## Política compartida
 
 - El auxiliar de Spotify, YTMDesktop, ytm-rs y carpeta aplica la misma lectura coherente y el mismo mezclador de ViceHook. Se mantiene la normalización, la transición de 170 ms por defecto y el límite dinámico de picos. XAudio2 se usa a ganancia unitaria en reproducción normal y su volumen de voz se usa para silenciar ante pausa o receptor apagado.
-- Una muestra de cabina ya verificada con Spotify Radio sintonizada puede conservar su ganancia hasta 2,5 s. El receptor apagado y la pausa confirmada cancelan esa retención. La muestra exterior caduca a los 400 ms y el alcance exterior conserva su valor predeterminado de 35 m.
+- Una muestra de cabina ya verificada con TheBigRadVIo sintonizada puede conservar su ganancia hasta 2,5 s. El receptor apagado y la pausa confirmada cancelan esa retención. La muestra exterior caduca a los 400 ms y el alcance exterior conserva su valor predeterminado de 35 m.
 - Spotify y música local leen `[Spatial] RadioVolume` como factor de 0 a 1. YTMDesktop lee `[YTMDesktop] MasterVolume` y ytm-rs lee `[YTMRs] MasterVolume` como porcentajes independientes de 0 a 200. Así, `0.75` y `75` significan el mismo factor de ganancia. El volumen de origen, el dispositivo y la grabación pueden dar salidas distintas. El deslizador guarda el porcentaje en el INI activo y un cambio de casillas conserva el volumen personalizado.
-- `SpotifySpatialAudio.log` incluye la configuración efectiva y contadores para retención de cabina, caducidad de una muestra audible y mute. Sirven para separar cortes de estado espacial frente a la cola de PCM.
+- `TheBigRadVIoAudio.log` incluye la configuración efectiva y contadores para retención de cabina, caducidad de una muestra audible y mute. Sirven para separar cortes de estado espacial frente a la cola de PCM.
 
 ## Pruebas reproducibles
 
@@ -23,4 +23,4 @@ La versión anterior leía la ganancia, la posición dentro o fuera, la atenuaci
 
 El fallo anterior del verificador XAudio2 se reprodujo con una pista de 100 ms: el test exigía que la posición de reproducción del archivo llegara a 120 ms. El mismo binario aprobó con una pista de seis segundos. La nueva prueba genera la duración adecuada. Un error de salida XAudio2 durante la prueba real puede tener otra causa y se registra aparte.
 
-Para medir la paridad en juego, usa la misma fuente, pista, salida de Windows, INI y vehículo con los dos cargadores. En cada prueba deja sonar la pista en cabina, entra y sal del vehículo, y pausa y reanuda. Guarda el `SpotifySpatialAudio.log` de cada sesión para comparar los estados, los parámetros efectivos y los posibles silencios por caducidad.
+Para medir la paridad en juego, usa la misma fuente, pista, salida de Windows, INI y vehículo con los dos cargadores. En cada prueba deja sonar la pista en cabina, entra y sal del vehículo, y pausa y reanuda. Guarda el `TheBigRadVIoAudio.log` de cada sesión para comparar los estados, los parámetros efectivos y los posibles silencios por caducidad.

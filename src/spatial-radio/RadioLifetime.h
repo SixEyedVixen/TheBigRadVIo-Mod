@@ -3,7 +3,7 @@
 #include <string>
 
 inline std::wstring radioStopName(DWORD pid) {
-    return L"Local\\SpotifyRadio-Stop-" + std::to_wstring(pid);
+    return L"Local\\TheBigRadVIo-Stop-" + std::to_wstring(pid);
 }
 
 class RadioLifetime {

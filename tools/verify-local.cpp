@@ -1,4 +1,4 @@
-#define main spotifyRadioMain
+#define main radioMain
 #include "../src/spatial-radio/SpatialAudio.cpp"
 #undef main
 #include <cassert>
@@ -15,8 +15,8 @@ static bool until(const std::function<bool()>& check, unsigned timeout = 2500) {
 }
 
 static void verifyRenderQueue() {
-    SpotifyRenderQueue queue;
-    constexpr auto period = SpotifyRenderQueue::framesPer10ms;
+    RenderQueue queue;
+    constexpr auto period = RenderQueue::framesPer10ms;
     assert(queue.empty() && !queue.ready() && !queue.fits(0));
     for (unsigned i = 0; i < 3; ++i) queue.submitted(period);
     assert(queue.ready() && queue.queuedFrames() == 3 * period);
@@ -31,8 +31,8 @@ static void verifyRenderQueue() {
     queue.submitted(6 * period);
     assert(queue.ready() && !queue.fits(period));
     queue.retire(0);
-    assert(queue.empty() && queue.fits(SpotifyRenderQueue::slotFrames) &&
-           !queue.fits(SpotifyRenderQueue::slotFrames + 1));
+    assert(queue.empty() && queue.fits(RenderQueue::slotFrames) &&
+           !queue.fits(RenderQueue::slotFrames + 1));
     std::puts("Render queue PASS: frame limits, FIFO retirement and adaptive pre-roll.");
 }
 
@@ -70,7 +70,7 @@ static void verifySpatialSampleAge() {
 }
 
 static void verifyGainParity(const std::wstring& root) {
-    using namespace spotify_radio;
+    using namespace bigradvio;
     const auto ini = root + L"\\volume.ini";
     auto write = [&](const wchar_t* section, const wchar_t* key, const wchar_t* value) {
         assert(WritePrivateProfileStringW(section, key, value, ini.c_str()));
@@ -240,12 +240,12 @@ static void verifyPlaylist(const std::wstring& root) {
 
 static void verifyFolderOutput(const std::wstring& root) {
     using namespace folder_radio;
-    const auto ini = root + L"\\SpotifyRadio.ini";
+    const auto ini = root + L"\\TheBigRadVIo.ini";
     assert(sourceFolder(ini) == root + L"\\silent");
     const auto pid = GetCurrentProcessId();
     const HANDLE stop = CreateEventW(nullptr, TRUE, FALSE, radioStopName(pid).c_str());
     assert(stop);
-    const auto wheelName = L"Local\\LarpSpotifyRadio-" + std::to_wstring(pid);
+    const auto wheelName = L"Local\\TheBigRadVIo-Desktop-" + std::to_wstring(pid);
     const HANDLE wheelMap = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0,
                                                sizeof(DesktopBridge), wheelName.c_str());
     assert(wheelMap && GetLastError() != ERROR_ALREADY_EXISTS);
@@ -257,7 +257,7 @@ static void verifyFolderOutput(const std::wstring& root) {
     SpatialBridge spatial{};
     int result = -1;
     std::thread helper([&] { result = runFolderMode(pid, lifetime, &spatial, ini); });
-    const auto folderName = L"Local\\LarpRadioFolder-" + std::to_wstring(pid);
+    const auto folderName = L"Local\\TheBigRadVIo-Folder-" + std::to_wstring(pid);
     HANDLE mapping = nullptr;
     assert(until([&] {
         publishSpatial(spatial, {1, 1}, true, false, false, false, true);
@@ -277,24 +277,24 @@ static void verifyFolderOutput(const std::wstring& root) {
     cabin();
     InterlockedExchange(&bridge->cmd, kPlay);
     assert(until([&] { cabin(); return bridge->status == 3 && pos() > paused; }));
-    const auto signalDevice = [&](uint32_t serial, spotify_radio::DeviceTransport state) {
+    const auto signalDevice = [&](uint32_t serial, bigradvio::DeviceTransport state) {
         InterlockedExchange64(&wheel->tick, static_cast<LONG64>(GetTickCount64()));
-        InterlockedExchange(&wheel->deviceTransport, static_cast<LONG>(spotify_radio::deviceTransportWord(serial, state)));
+        InterlockedExchange(&wheel->deviceTransport, static_cast<LONG>(bigradvio::deviceTransportWord(serial, state)));
     };
-    signalDevice(1, spotify_radio::DeviceTransport::Stopped);
+    signalDevice(1, bigradvio::DeviceTransport::Stopped);
     assert(until([&] { cabin(); return bridge->status == 2; }));
     const auto devicePaused = pos();
     for (unsigned i = 0; i < 15; ++i) { cabin(); Sleep(10); }
     assert(pos() == devicePaused);
-    signalDevice(2, spotify_radio::DeviceTransport::Listening);
+    signalDevice(2, bigradvio::DeviceTransport::Listening);
     assert(until([&] { cabin(); return bridge->status == 3 && pos() > devicePaused; }));
 
     InterlockedExchange(&bridge->cmd, kPause);
     assert(until([&] { cabin(); return bridge->status == 2; }));
     const auto manuallyPaused = pos();
-    signalDevice(3, spotify_radio::DeviceTransport::Idle);
+    signalDevice(3, bigradvio::DeviceTransport::Idle);
     for (unsigned i = 0; i < 15; ++i) { cabin(); Sleep(10); }
-    signalDevice(4, spotify_radio::DeviceTransport::Listening);
+    signalDevice(4, bigradvio::DeviceTransport::Listening);
     for (unsigned i = 0; i < 15; ++i) { cabin(); Sleep(10); }
     assert(bridge->status == 2 && pos() == manuallyPaused);
     InterlockedExchange(&bridge->cmd, kPlay);

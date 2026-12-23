@@ -503,7 +503,7 @@ void verifySourceNames() {
 }
 
 void verifyPortableObserver() {
-    using namespace spotify_radio;
+    using namespace bigradvio;
     portable_ui::setEnabled(true);
     Widget station(mediaTitle, 1, spotifyLabel);
     Widget action(123, 2, "Apagar");

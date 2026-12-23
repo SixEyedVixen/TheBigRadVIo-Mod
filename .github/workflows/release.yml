@@ -90,16 +90,16 @@ jobs:
           if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
           New-Item -ItemType Directory -Path $outDir, (Join-Path $stage "binaries/mods"), (Join-Path $stage "docs") -Force | Out-Null
 
-          $setupExe = Join-Path $PWD "installer/dist/SpotifyRadioSetup.exe"
-          Copy-Item -LiteralPath $setupExe -Destination (Join-Path $outDir "SpotifyRadioSetup.exe")
-          Copy-Item -LiteralPath $setupExe -Destination (Join-Path $stage "SpotifyRadioSetup.exe")
+          $setupExe = Join-Path $PWD "installer/dist/TheBigRadVIoSetup.exe"
+          Copy-Item -LiteralPath $setupExe -Destination (Join-Path $outDir "TheBigRadVIoSetup.exe")
+          Copy-Item -LiteralPath $setupExe -Destination (Join-Path $stage "TheBigRadVIoSetup.exe")
 
           $mods = Join-Path $PWD "build/mods"
-          $binaryNames = @('zSpotifyRadioTrial.dll', 'SpotifyRadioVise.asi', 'SpotifySpatialAudio.exe', 'SpotifyRadioMetadata.exe')
+          $binaryNames = @('zTheBigRadVIo.dll', 'TheBigRadVIoVise.asi', 'TheBigRadVIoAudio.exe', 'TheBigRadVIoMetadata.exe')
           foreach ($name in $binaryNames) {
             Copy-Item -LiteralPath (Join-Path $mods $name) -Destination (Join-Path $stage "binaries/mods/$name")
           }
-          Copy-Item -LiteralPath (Join-Path $PWD "config/SpotifyRadio.ini") -Destination (Join-Path $stage "binaries/mods/SpotifyRadio.ini")
+          Copy-Item -LiteralPath (Join-Path $PWD "config/TheBigRadVIo.ini") -Destination (Join-Path $stage "binaries/mods/TheBigRadVIo.ini")
 
           foreach ($doc in @('README.txt', 'INSTALL.txt', 'CREDITS.md', 'LICENSE')) {
             Copy-Item -LiteralPath (Join-Path $PWD $doc) -Destination $stage
@@ -109,19 +109,19 @@ jobs:
           }
 
           $sumEntries = @()
-          foreach ($rel in @('SpotifyRadioSetup.exe') + (($binaryNames + 'SpotifyRadio.ini') | ForEach-Object { "binaries/mods/$_" })) {
+          foreach ($rel in @('TheBigRadVIoSetup.exe') + (($binaryNames + 'TheBigRadVIo.ini') | ForEach-Object { "binaries/mods/$_" })) {
             $hash = (Get-FileHash -LiteralPath (Join-Path $stage $rel) -Algorithm SHA256).Hash.ToLowerInvariant()
             $sumEntries += "$hash  $rel"
           }
           [IO.File]::WriteAllText((Join-Path $stage "SHA256SUMS.txt"), (($sumEntries -join "`r`n") + "`r`n"), [Text.UTF8Encoding]::new($false))
 
-          $zipName = "SpotifyRadio-$tag.zip"
+          $zipName = "TheBigRadVIo-$tag.zip"
           $zipPath = Join-Path $outDir $zipName
           Compress-Archive -Path (Join-Path $stage "*") -DestinationPath $zipPath -CompressionLevel Optimal
 
-          $setupHash = (Get-FileHash -LiteralPath (Join-Path $outDir "SpotifyRadioSetup.exe") -Algorithm SHA256).Hash.ToLowerInvariant()
+          $setupHash = (Get-FileHash -LiteralPath (Join-Path $outDir "TheBigRadVIoSetup.exe") -Algorithm SHA256).Hash.ToLowerInvariant()
           $zipHash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
-          [IO.File]::WriteAllText((Join-Path $outDir "SpotifyRadioSetup.exe.sha256"), "$setupHash  SpotifyRadioSetup.exe`r`n", [Text.UTF8Encoding]::new($false))
+          [IO.File]::WriteAllText((Join-Path $outDir "TheBigRadVIoSetup.exe.sha256"), "$setupHash  TheBigRadVIoSetup.exe`r`n", [Text.UTF8Encoding]::new($false))
           [IO.File]::WriteAllText((Join-Path $outDir "$zipName.sha256"), "$zipHash  $zipName`r`n", [Text.UTF8Encoding]::new($false))
 
           Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "tag=$tag"
@@ -133,7 +133,7 @@ jobs:
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: SpotifyRadio-${{ steps.package.outputs.tag }}
+          name: TheBigRadVIo-${{ steps.package.outputs.tag }}
           path: release-out/*
 
       - name: Publish GitHub Release
@@ -148,7 +148,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $notes = @(
-            "Spotify Radio fork release built with GitHub Actions from ``$($env:GITHUB_SHA)``."
+            "TheBigRadVIo fork release built with GitHub Actions from ``$($env:GITHUB_SHA)``."
             ""
             "## Highlights"
             "- Based on [alexguale0508/LARP-SpotifyRadio](https://github.com/alexguale0508/LARP-SpotifyRadio) v2.0.1"
@@ -158,23 +158,24 @@ jobs:
             "- Fixes the radio staying **WKTT** with no sound when more than 22 stations are unlocked, and the music stopping when that count changes mid-session"
             "- Updated **YT Music Radio** wheel icon using the ``ytm-rs`` logo"
             "- Compatible with upstream VODKA, the custom VODKA gyro-weather fork, **Larp More Better (``v0.6.3``)**, and **Tequila (``main``)** on build ``1.0.2.1``"
-            "- **New in 2.1.0-ytmrs.2:** ``SpotifyRadioSetup.exe`` and ``Install.mjs`` now recognize ``tequila.exe`` alongside ``larp.exe``, ``vodka.exe``, and ``game_scarlett_master.exe`` (and block installs while ``tequila`` / ``tequila-launcher`` is running). See README for LMB/Tequila ViceHook load-order notes."
+            "- **New in 2.1.0-ytmrs.2:** ``TheBigRadVIoSetup.exe`` and ``Install.mjs`` now recognize ``tequila.exe`` alongside ``larp.exe``, ``vodka.exe``, and ``game_scarlett_master.exe`` (and block installs while ``tequila`` / ``tequila-launcher`` is running). See README for LMB/Tequila ViceHook load-order notes."
             "- **New in 2.1.0-ytmrs.3 (hotfix):** Fixes a ``GET_CLOSEST_VEHICLE`` null-dereference crash/deadlock on build ``1.0.2.1`` when ``NpcRadio=1`` is enabled (signature-verified null guards at ``0x4AAD51E`` and ``0x4BEBB60``) and stops ``LB + RT`` / ``LB + LT`` weapon-slot switching from seeking music on the shared quick-select wheel (``0x2c790e9c``)."
             "- **New in 2.1.0-ytmrs.4:** Change the volume of the game's own stations from the radio wheel (hold D-Pad Left / ``Q``, then ``Y`` / ``B`` or Up / Down). Fixes players left at 0.1 % volume, handling of damaged ``.ogg`` files, custom logos on VISE and shared game folders, traffic radio near a parked car, non-English folder names in the settings window, and the version shown by the update check"
             "- **New in 2.1.0-ytmrs.5:** Fixes the station never loading on Larp More Better and Tequila with their default settings (``LARP_TTAS_SPINFIX``). The ``lmb.toml`` workaround is no longer needed"
+            "- **New in 2.2.0:** The mod is now called **TheBigRadVIo**; click **Update** in the new installer and it renames your files and keeps your settings. A volume slider under the song on the radio wheel, for every station (hold D-Pad Left and press D-Pad Up / Down, or hold ``Q`` and press Up / Down), and an installer that lets you pick ``vodka.exe`` directly"
             ""
             "See [docs/ytm-rs-integration.md](https://github.com/SixEyedVixen/TheBigRadVIo-Mod/blob/$($env:TAG)/docs/ytm-rs-integration.md) and [CHANGELOG.md](https://github.com/SixEyedVixen/TheBigRadVIo-Mod/blob/$($env:TAG)/CHANGELOG.md) for details."
             ""
             "## SHA-256 Checksums"
-            "- ``SpotifyRadioSetup.exe``: ``$($env:SETUP_SHA256)``"
+            "- ``TheBigRadVIoSetup.exe``: ``$($env:SETUP_SHA256)``"
             "- ``$($env:ZIP_NAME)``: ``$($env:ZIP_SHA256)``"
           ) -join "`n"
           $notesFile = Join-Path $env:RUNNER_TEMP "release-notes.md"
           [IO.File]::WriteAllText($notesFile, $notes, [Text.UTF8Encoding]::new($false))
 
           $files = @(
-            "release-out/SpotifyRadioSetup.exe",
-            "release-out/SpotifyRadioSetup.exe.sha256",
+            "release-out/TheBigRadVIoSetup.exe",
+            "release-out/TheBigRadVIoSetup.exe.sha256",
             "release-out/$($env:ZIP_NAME)",
             "release-out/$($env:ZIP_NAME).sha256"
           )
@@ -189,7 +190,7 @@ jobs:
 
           if ($exists) {
             gh release upload $env:TAG @files --clobber
-            gh release edit $env:TAG --title "Spotify Radio $($env:TAG)" --notes-file $notesFile
+            gh release edit $env:TAG --title "TheBigRadVIo $($env:TAG)" --notes-file $notesFile
           } else {
-            gh release create $env:TAG @files --title "Spotify Radio $($env:TAG)" --notes-file $notesFile --target $env:GITHUB_SHA
+            gh release create $env:TAG @files --title "TheBigRadVIo $($env:TAG)" --notes-file $notesFile --target $env:GITHUB_SHA
           }

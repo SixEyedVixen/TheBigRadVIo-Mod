@@ -6,7 +6,7 @@
 #include <cstring>
 #include "SpatialMix.h"
 
-namespace spotify_radio {
+namespace bigradvio {
 enum class FootMode { Off, Headgear, Portable };
 enum class PortableStation { Unknown, Ours, Other };
 enum class PowerPrompt { Unknown, TurnOn, TurnOff };

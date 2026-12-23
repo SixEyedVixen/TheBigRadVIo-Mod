@@ -1,13 +1,13 @@
-SPOTIFY RADIO v2.0.1
+TheBigRadVIo v2.0.1
 
 ESPAÑOL
 
 Instalar o actualizar
-1. Descarga SpotifyRadio-v2.0.1.zip. En PowerShell, ejecuta
-   Get-FileHash .\SpotifyRadio-v2.0.1.zip -Algorithm SHA256
-   y compara el resultado con SpotifyRadio-v2.0.1.zip.sha256. Extrae el ZIP.
-2. Cierra el runner y espera a que se cierren los auxiliares de Spotify Radio.
-   Abre SpotifyRadioSetup.exe. Selecciona la carpeta del runner y, si se
+1. Descarga TheBigRadVIo-v2.0.1.zip. En PowerShell, ejecuta
+   Get-FileHash .\TheBigRadVIo-v2.0.1.zip -Algorithm SHA256
+   y compara el resultado con TheBigRadVIo-v2.0.1.zip.sha256. Extrae el ZIP.
+2. Cierra el runner y espera a que se cierren los auxiliares de TheBigRadVIo.
+   Abre TheBigRadVIoSetup.exe. Selecciona la carpeta del runner y, si se
    solicita, la carpeta del juego con los recursos admitidos.
 3. Elige ViceHook o VISE. Si solo hay uno compatible, puedes usar Detección
    automática. Usa Instalar en una instalación nueva o Actualizar en una
@@ -37,7 +37,7 @@ Controles experimentales
 Enfoca el juego, abre el selector y selecciona y resalta nuestra estación.
 J o Cuadrado/X retrocede una pista. L o Círculo/B avanza una pista.
 Ctrl+Alt+K alterna reproducción y pausa. Puedes ajustar o desactivar las
-asignaciones en [Controls] de SpotifyRadio.ini.
+asignaciones en [Controls] de TheBigRadVIo.ini.
 
 Desinstalar y restaurar
 1. Cierra el runner y sus auxiliares. En el instalador, selecciona la misma
@@ -58,11 +58,11 @@ pendientes.
 ENGLISH
 
 Install or update
-1. Download SpotifyRadio-v2.0.1.zip. In PowerShell, run
-   Get-FileHash .\SpotifyRadio-v2.0.1.zip -Algorithm SHA256
-   and compare the result with SpotifyRadio-v2.0.1.zip.sha256. Extract the ZIP.
-2. Close the runner and wait for the Spotify Radio helpers to exit. Open
-   SpotifyRadioSetup.exe. Select the runner folder and, if requested, the
+1. Download TheBigRadVIo-v2.0.1.zip. In PowerShell, run
+   Get-FileHash .\TheBigRadVIo-v2.0.1.zip -Algorithm SHA256
+   and compare the result with TheBigRadVIo-v2.0.1.zip.sha256. Extract the ZIP.
+2. Close the runner and wait for the TheBigRadVIo helpers to exit. Open
+   TheBigRadVIoSetup.exe. Select the runner folder and, if requested, the
    game folder with the supported resources.
 3. Choose ViceHook or VISE. Automatic detection is available when exactly
    one compatible loader is installed. Choose Install for a new installation
@@ -90,7 +90,7 @@ Experimental controls
 With the game focused, open the selector and select and highlight the custom
 station. Press J or Square/X for the previous track and L or Circle/B for
 the next track. Ctrl+Alt+K toggles playback. Change or disable assignments
-under [Controls] in SpotifyRadio.ini.
+under [Controls] in TheBigRadVIo.ini.
 
 Uninstall and restore
 1. Close the runner and its helpers. Open the installer, select the same

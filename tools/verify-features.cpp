@@ -127,7 +127,7 @@ static int sourceTest() {
     CHECK(cycleMask(ini.c_str()) == ((1 << YTMRs) | (1 << Folder)));
     DeleteFileW(ini.c_str());
     CHECK(sourceFromMode(L"ytm-rs") == YTMRs && sourceFromMode(L"app") == Spotify && sourceFromMode(L"x") == -1);
-    CHECK(sizeof(ControlBridge) == 96);
+    CHECK(sizeof(ControlBridge) == 112);
     return 0;
 }
 
@@ -173,9 +173,18 @@ static int stockVolumeTest() {
     volume.poll(base, {true, false, hold}, t += 20);
     result = volume.poll(base, {true, false, y}, t += 20);
     CHECK(result.step == 1 && result.level == 10 && level == 10);
-    // Spotify Radio keeps its own pad controls; the arrow keys report a step and leave the game's volume alone.
-    volume.poll(base, {true, true, hold}, t += 20);
-    CHECK(volume.poll(base, {true, true, b}, t += 20).step == 0 && level == 10);
+    // D-Pad Left + Down, also after the thumb has let go of left, until the wheel closes.
+    CHECK(volume.poll(base, {true, false, hold | XINPUT_GAMEPAD_DPAD_DOWN}, t += 200).step == -1 && level == 9);
+    CHECK(volume.poll(base, {true, false, XINPUT_GAMEPAD_DPAD_UP}, t += 200).step == 1 && level == 10);
+    wheel = 0;
+    CHECK(!volume.poll(base, {true, false, XINPUT_GAMEPAD_DPAD_DOWN}, t += 200).held);
+    wheel = 1;
+    CHECK(!volume.poll(base, {true, false, XINPUT_GAMEPAD_DPAD_DOWN}, t += 200).held && level == 10);
+    // On TheBigRadVIo only the D-Pad and the arrow keys count, and the game's volume is left alone.
+    result = volume.poll(base, {true, true, hold}, t += 20);
+    CHECK(result.held && result.pad && result.level == -1);
+    CHECK(volume.poll(base, {true, true, b}, t += 200).step == 0 && level == 10);
+    CHECK(volume.poll(base, {true, true, hold | XINPUT_GAMEPAD_DPAD_UP}, t += 200).step == 1 && level == 10);
     keys['Q'] = keys[VK_DOWN] = static_cast<SHORT>(0x8000);
     result = volume.poll(base, {true, true, 0}, t += 200);
     CHECK(result.step == -1 && result.level == -1 && level == 10);
