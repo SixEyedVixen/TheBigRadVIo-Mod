@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.2.1
+
+- Fix the volume slider missing on the game's own stations while on foot. It only worked there on TheBigRadVIo's station.
+
 ## 2.2.0
 
 - **The mod is now called TheBigRadVIo.** Its files, folders, logs, settings window and installer use the new name, with a new logo. **Update** in the new installer renames an existing installation and keeps your settings; the previous names are listed in `Install.mjs`. If you copied the files by hand, delete the old `zSpotifyRadioTrial.dll` (or `SpotifyRadioVise.asi`), `SpotifySpatialAudio.exe` and `SpotifyRadioMetadata.exe`, and rename `SpotifyRadio.ini` to `TheBigRadVIo.ini`. The station that plays Spotify is still called Spotify Radio on the wheel.

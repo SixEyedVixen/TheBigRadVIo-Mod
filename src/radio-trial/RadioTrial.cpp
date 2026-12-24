@@ -545,7 +545,7 @@ void trial() {
     radio_controls::Controls controls(settingsFile);
     radio_pad::Pad pad;
     stock_radio::Volume stockVolume;
-    bool stockVolumeReported = false, stockVolumeSeen = false;
+    bool stockVolumeReported = false, stockVolumeSeen = false, stockVolumeChanged = false;
     // The original mod does the same job; two of them would count every press twice.
     const bool stockVolumeElsewhere = GetModuleHandleW(L"RadioVolume.asi") != nullptr;
     if (stockVolumeElsewhere) logLine("[RadioVolume] RadioVolume.asi is loaded; the built-in radio volume is off.");
@@ -943,12 +943,20 @@ void trial() {
             const auto pressed = controlsEnabled ? controls.poll(context, buttons, sampleAt) : 0u;
             // The volume slider of the open wheel: this source's own volume here, the game's on its stations.
             stock_radio::Result stock;
-            if (controlsEnabled && !stockVolumeElsewhere && (seated || device != FootMode::Off)) {
+            // In a vehicle and on foot alike: on foot there is no device of ours while a game station plays, so the open
+            // wheel alone decides.
+            if (controlsEnabled && !stockVolumeElsewhere) {
                 const bool ownStation = call(indexNative) == spotifyIndex;
                 stock = stockVolume.poll(base, {context.focused && !spatialPaused(*spatial), ownStation, buttons}, sampleAt);
                 if (control) {
                     if (ownStation && stock.step) InterlockedExchangeAdd(&control->volumeSteps, stock.step);
                     if (stock.level >= 0) InterlockedExchange(&control->stockVolume, stock.level);
+                }
+                if (stock.step && stock.level >= 0 && !stockVolumeChanged) {
+                    stockVolumeChanged = true;
+                    char line[96]{};
+                    std::snprintf(line, sizeof line, "[RadioVolume] Game radio volume set to %d of 10 (%s).", stock.level, seated ? "vehicle" : "on foot");
+                    logLine(line);
                 }
                 if (stock.held && !stockVolumeSeen) {
                     stockVolumeSeen = true;

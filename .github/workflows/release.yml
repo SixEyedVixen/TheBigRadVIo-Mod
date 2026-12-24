@@ -163,6 +163,7 @@ jobs:
             "- **New in 2.1.0-ytmrs.4:** Change the volume of the game's own stations from the radio wheel (hold D-Pad Left / ``Q``, then ``Y`` / ``B`` or Up / Down). Fixes players left at 0.1 % volume, handling of damaged ``.ogg`` files, custom logos on VISE and shared game folders, traffic radio near a parked car, non-English folder names in the settings window, and the version shown by the update check"
             "- **New in 2.1.0-ytmrs.5:** Fixes the station never loading on Larp More Better and Tequila with their default settings (``LARP_TTAS_SPINFIX``). The ``lmb.toml`` workaround is no longer needed"
             "- **New in 2.2.0:** The mod is now called **TheBigRadVIo**; click **Update** in the new installer and it renames your files and keeps your settings. A volume slider under the song on the radio wheel, for every station (hold D-Pad Left and press D-Pad Up / Down, or hold ``Q`` and press Up / Down), and an installer that lets you pick ``vodka.exe`` directly"
+            "- **New in 2.2.1:** Fixes the volume slider missing on the game's own stations while on foot"
             ""
             "See [docs/ytm-rs-integration.md](https://github.com/SixEyedVixen/TheBigRadVIo-Mod/blob/$($env:TAG)/docs/ytm-rs-integration.md) and [CHANGELOG.md](https://github.com/SixEyedVixen/TheBigRadVIo-Mod/blob/$($env:TAG)/CHANGELOG.md) for details."
             ""
