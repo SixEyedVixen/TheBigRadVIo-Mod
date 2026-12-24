@@ -2,6 +2,8 @@
 
 Custom in-game radio mod for **GTA VI** (Xbox Series build `1.0.2.1`) on **VODKA**, **Larp More Better** (`v0.6.3`), and **Tequila** (`main`). Replaces the **WKTT** radio slot with **Spotify**, **YouTube Music** (`ytm-rs` or **YTMDesktop**), or **local music** — complete with native radio-wheel metadata, spatial audio, headphones, portable speakers, traffic radio, live settings, and full controller support.
 
+![TheBigRadVIo on the GTA VI radio wheel: the YT Music Radio station with the song title, artist and volume slider](assets/screenshots/radio-wheel.webp)
+
 > Fork of [alexguale0508/LARP-SpotifyRadio](https://github.com/alexguale0508/LARP-SpotifyRadio) (`v2.0.1`), extended with `ytm-rs` support, the `2.1.0` feature suite, and `Larp More Better` / `Tequila` compatibility.
 
 [Download Latest Release](https://github.com/SixEyedVixen/TheBigRadVIo-Mod/releases/latest) · [Install Guide (EN/ES)](INSTALL.txt) · [Changelog](CHANGELOG.md) · [ytm-rs Guide](docs/ytm-rs-integration.md) · [Credits & Licenses](CREDITS.md)
