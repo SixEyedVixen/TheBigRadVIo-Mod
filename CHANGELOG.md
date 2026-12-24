@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.2.2
+
+- Fix the volume slider appearing on the weapon wheel in 2.2.1, where its buttons also changed the game's radio volume. It now shows on the radio wheel only.
+- Fix the song title missing from the radio wheel, with only the artist showing, after tuning to the station while the radio was off. It came back only after changing station or pausing.
+- Fix your song title and artist staying on the wheel after switching to a station that has nothing playing.
+- Correct the credits and other text that the rename in 2.2.0 had changed by mistake. Alex Guale Muñoz created Spotify Radio, the mod TheBigRadVIo is based on.
+
 ## 2.2.1
 
 - Fix the volume slider missing on the game's own stations while on foot. It only worked there on TheBigRadVIo's station.

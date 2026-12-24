@@ -10,11 +10,45 @@ std::atomic<bool> menuRebound{false};
 std::atomic<uint32_t> previewSlot{UINT32_MAX};
 std::atomic<ULONGLONG> layoutEntryAt{0};
 
+// When the radio switches on, the game restyles the title line (it read OFF) and can drop it from the screen after the
+// track was written. The text then compares equal, so it would never be drawn again. For a moment after the wheel opens
+// or the style changes, the lines are therefore written again although they match.
+std::atomic<ULONGLONG> linesChangedAt{0};
+constexpr ULONGLONG rewriteDelays[]{100, 400, 1000};
+
+void linesChanged() { linesChangedAt.store(GetTickCount64(), std::memory_order_release); }
+
+class LineRewrites {
+public:
+    bool due(ULONGLONG now) {
+        const auto changed = linesChangedAt.load(std::memory_order_acquire);
+        if (changed != changed_) {
+            changed_ = changed;
+            done_ = 0;
+        }
+        return changed && elapsed(now) > done_;
+    }
+    // Any write counts for every delay that has passed.
+    void written(ULONGLONG now) { done_ = elapsed(now); }
+
+private:
+    unsigned elapsed(ULONGLONG now) const {
+        unsigned count = 0;
+        for (const auto delay : rewriteDelays) count += now >= changed_ + delay;
+        return count;
+    }
+    ULONGLONG changed_ = 0;
+    unsigned done_ = 0;
+};
+
 void observeLabel(StationLabel label, uint32_t index) {
     const bool identified = label != StationLabel::Other && index != UINT32_MAX;
     previewSlot.store(identified ? index : UINT32_MAX, std::memory_order_release);
     selectorLabelAt.store(identified ? GetTickCount64() : 0, std::memory_order_release);
-    if (identified) menuRebound.store(true, std::memory_order_release);
+    if (identified) {
+        menuRebound.store(true, std::memory_order_release);
+        linesChanged();
+    }
 }
 
 void queueTrackChange(const DesktopBridge& bridge, bool enabled) {
@@ -153,27 +187,45 @@ struct LayoutCheck {
     bool single = false;
 };
 
-bool stillCurrent(uintptr_t context, LiveField label, LiveField field, uint32_t name) {
+// What the mod last put on the wheel, so it can take exactly that away again.
+struct WrittenLines {
+    SRWLOCK lock = SRWLOCK_INIT;
+
+    char title[textCapacity]{}, artist[textCapacity]{};
+} writtenLines;
+std::atomic<bool> linesWritten{false};
+
+void rememberLines(const char* title, const char* artist) {
+    AcquireSRWLockExclusive(&writtenLines.lock);
+    strcpy_s(writtenLines.title, title);
+    strcpy_s(writtenLines.artist, artist);
+    ReleaseSRWLockExclusive(&writtenLines.lock);
+    linesWritten.store(true, std::memory_order_release);
+}
+
+bool stillCurrent(uintptr_t context, LiveField label, LiveField field, uint32_t name, bool ours = true) {
     LiveRegistry current{};
     return readRegistry(context, current) &&
-        stationLabel(liveText(current, label.index, mediaTitle)) != StationLabel::Other &&
+        (stationLabel(liveText(current, label.index, mediaTitle)) != StationLabel::Other) == ours &&
         liveText(current, field.index, name) == field.widget;
 }
 
-int bindChangedField(uintptr_t context, LiveField label, LiveField field, uint32_t name, const char* value) {
+int bindChangedField(uintptr_t context, LiveField label, LiveField field, uint32_t name, const char* value,
+                     bool rewrite, bool ours = true) {
     const auto widget = field.widget;
     if (!widget) return 0;
-    if (!stillCurrent(context, label, field, name)) return -1;
-    if (settingText || compareText(widget, value) != TextMatch::Different) return 0;
+    if (!stillCurrent(context, label, field, name, ours)) return -1;
+    const auto match = compareText(widget, value);
+    if (settingText || match == TextMatch::Unavailable || (match == TextMatch::Equal && !rewrite)) return 0;
     settingText = true;
     refreshingWidget = widget;
     original(widget, &textProperty);
     sawRawUpdate = false;
     int result = -1;
-    if (stillCurrent(context, label, field, name)) {
+    if (stillCurrent(context, label, field, name, ours)) {
         setRaw(widget, value);
         if (sawRawUpdate) result = 1;
-        else if (stillCurrent(context, label, field, name) && rawEquals(widget, value)) {
+        else if (stillCurrent(context, label, field, name, ours) && rawEquals(widget, value)) {
             original(widget, &rawProperty);
             result = 2;
         } else result = -2;
@@ -181,6 +233,31 @@ int bindChangedField(uintptr_t context, LiveField label, LiveField field, uint32
     refreshingWidget = 0;
     settingText = false;
     return result;
+}
+
+// The game has no track for our station's slot. Tuning from it to a station without one either changes nothing for the
+// game, so our title and artist would stay under the other station's name.
+void clearLeftLines(uintptr_t context) {
+    LiveRegistry registry{};
+    if (!readRegistry(context, registry)) return;
+    const auto label = resolveLabel(registry);
+    if (!label.widget || stationLabel(label.widget) != StationLabel::Other ||
+        compareText(label.widget, "") != TextMatch::Different) return;
+    char title[textCapacity]{}, artist[textCapacity]{};
+    AcquireSRWLockShared(&writtenLines.lock);
+    std::memcpy(title, writtenLines.title, textCapacity);
+    std::memcpy(artist, writtenLines.artist, textCapacity);
+    ReleaseSRWLockShared(&writtenLines.lock);
+    bool done = true;
+    const auto clear = [&](std::atomic<uint32_t>& index, uint32_t name, const char* written) {
+        if (!*written || !readRegistry(context, registry)) return;
+        const auto field = resolveField(registry, index.load(std::memory_order_relaxed), name);
+        if (!field.widget) done = done && !std::strcmp(field.status, "missing");
+        else if (rawEquals(field.widget, written)) done = bindChangedField(context, label, field, name, "", false, false) > 0 && done;
+    };
+    clear(titleIndex, songTitle, title);
+    clear(artistIndex, artistName, artist);
+    if (done) linesWritten.store(false, std::memory_order_release);
 }
 
 void refreshTrack(uintptr_t context, const DesktopBridge* bridge, LONG sequence, LayoutCheck& check) {
@@ -217,6 +294,7 @@ void refreshTrack(uintptr_t context, const DesktopBridge* bridge, LONG sequence,
     const bool styleRead = read(title.widget + 0x12c, style);
     if (styleRead) portable_ui::observeStyle(style == radioOffStyle);
     if (!styleRead || style == radioOffStyle) {
+        if (styleRead) linesChanged();
         traceLayout(TracePoint::Style, sequence, style == radioOffStyle ? "radio off style" : "title style unreadable",
             registry, label, title, artist);
         return;
@@ -239,7 +317,10 @@ void refreshTrack(uintptr_t context, const DesktopBridge* bridge, LONG sequence,
         traceLayout(TracePoint::TextStorage, sequence, "text buffer unreadable", registry, label, title, artist);
         return;
     }
-    const int titleResult = bindChangedField(context, label, title, songTitle, titleValue);
+    static thread_local LineRewrites rewrites;
+    const auto now = GetTickCount64();
+    const bool rewrite = rewrites.due(now);
+    const int titleResult = bindChangedField(context, label, title, songTitle, titleValue, rewrite);
     if (titleResult) {
         // The native setter can rebuild the wheel. Re-resolve the second field
         // and let the next layout retry if the identity or field shape changed.
@@ -260,10 +341,12 @@ void refreshTrack(uintptr_t context, const DesktopBridge* bridge, LONG sequence,
         return;
     }
     const int artistResult = artist.widget
-        ? bindChangedField(context, label, artist, artistName, track->artist) : 0;
+        ? bindChangedField(context, label, artist, artistName, track->artist, rewrite) : 0;
+    if (rewrite) rewrites.written(now);
+    if (titleResult > 0 || artistResult > 0) rememberLines(titleValue, single ? "" : track->artist);
     check = {sequence, label.index, title.index, artist.index, single};
     char detail[100]{};
-    std::snprintf(detail, sizeof(detail), "Text/RawText title=%d artist=%d single=%d", titleResult, artistResult, single);
+    std::snprintf(detail, sizeof(detail), "Text/RawText title=%d artist=%d single=%d rewrite=%d", titleResult, artistResult, single, rewrite);
     traceLayout(TracePoint::Rebind, sequence, detail, registry, label, title, artist);
 }
 
@@ -312,6 +395,8 @@ void layoutPass(uintptr_t context) {
             refreshTrack(context, bridge, sequence, check);
         }
     }
+    if (!settingText && linesWritten.load(std::memory_order_acquire) &&
+        !selectorOwnLabel.load(std::memory_order_relaxed)) clearLeftLines(context);
     originalPass(context);
     if (!check.sequence) return;
     if (bridge->sequence != check.sequence) {

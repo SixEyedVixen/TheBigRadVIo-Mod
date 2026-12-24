@@ -725,7 +725,7 @@ else {
         fs.writeFileSync(legacyBinary, 'standalone YTMDesktop fixture');
         const legacyLayout = installationLayout(legacy.vice);
         assert.deepEqual(legacyLayout.legacyYtm, [legacyBinary]);
-        await assert.rejects(runSetup('install', legacyLayout, legacy.game, await settings(legacy)), /standalone YTMDesktop TheBigRadVIo variant/);
+        await assert.rejects(runSetup('install', legacyLayout, legacy.game, await settings(legacy)), /standalone YTMDesktop Spotify Radio variant/);
         assert.equal(fs.readFileSync(legacyBinary, 'utf8'), 'standalone YTMDesktop fixture');
         assert(!fs.existsSync(path.join(legacy.vice, 'mods', 'zTheBigRadVIo.dll')));
         await test(await create(path.join(root, 'lifecycle')));

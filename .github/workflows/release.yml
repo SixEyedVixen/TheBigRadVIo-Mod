@@ -164,6 +164,7 @@ jobs:
             "- **New in 2.1.0-ytmrs.5:** Fixes the station never loading on Larp More Better and Tequila with their default settings (``LARP_TTAS_SPINFIX``). The ``lmb.toml`` workaround is no longer needed"
             "- **New in 2.2.0:** The mod is now called **TheBigRadVIo**; click **Update** in the new installer and it renames your files and keeps your settings. A volume slider under the song on the radio wheel, for every station (hold D-Pad Left and press D-Pad Up / Down, or hold ``Q`` and press Up / Down), and an installer that lets you pick ``vodka.exe`` directly"
             "- **New in 2.2.1:** Fixes the volume slider missing on the game's own stations while on foot"
+            "- **New in 2.2.2:** Fixes the volume slider appearing on the weapon wheel (2.2.1), and the song title missing from the wheel after tuning in with the radio off or staying on stations with nothing playing. Corrects the credits"
             ""
             "See [docs/ytm-rs-integration.md](https://github.com/SixEyedVixen/TheBigRadVIo-Mod/blob/$($env:TAG)/docs/ytm-rs-integration.md) and [CHANGELOG.md](https://github.com/SixEyedVixen/TheBigRadVIo-Mod/blob/$($env:TAG)/CHANGELOG.md) for details."
             ""

@@ -487,7 +487,7 @@ export async function runSetup(action, layout, game, {
     const {root, mods, journal, manifest} = layout;
     const loader = action === 'uninstall' ? layout.loader : selectLoader(layout, requestedLoader);
     if (action !== 'uninstall' && layout.legacyYtm?.length)
-        throw new Error('A standalone YTMDesktop TheBigRadVIo variant is present: ' + layout.legacyYtm.join(', ') +
+        throw new Error('A standalone YTMDesktop Spotify Radio variant is present: ' + layout.legacyYtm.join(', ') +
             '. Close the runner and remove that variant with its original installer before installing the unified edition.');
     const destination = layout.options.loaders[loader];
     const sameLoader = Boolean(manifest && loader === layout.loader);

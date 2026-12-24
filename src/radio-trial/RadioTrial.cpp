@@ -546,6 +546,8 @@ void trial() {
     radio_pad::Pad pad;
     stock_radio::Volume stockVolume;
     bool stockVolumeReported = false, stockVolumeSeen = false, stockVolumeChanged = false;
+    uint32_t wheelPage = 0;
+    unsigned wheelPagesLogged = 0;
     // The original mod does the same job; two of them would count every press twice.
     const bool stockVolumeElsewhere = GetModuleHandleW(L"RadioVolume.asi") != nullptr;
     if (stockVolumeElsewhere) logLine("[RadioVolume] RadioVolume.asi is loaded; the built-in radio volume is off.");
@@ -943,8 +945,8 @@ void trial() {
             const auto pressed = controlsEnabled ? controls.poll(context, buttons, sampleAt) : 0u;
             // The volume slider of the open wheel: this source's own volume here, the game's on its stations.
             stock_radio::Result stock;
-            // In a vehicle and on foot alike: on foot there is no device of ours while a game station plays, so the open
-            // wheel alone decides.
+            // In a vehicle and on foot alike: on foot there is no device of ours while a game station plays, so the page of
+            // the open wheel alone decides.
             if (controlsEnabled && !stockVolumeElsewhere) {
                 const bool ownStation = call(indexNative) == spotifyIndex;
                 stock = stockVolume.poll(base, {context.focused && !spatialPaused(*spatial), ownStation, buttons}, sampleAt);
@@ -961,6 +963,13 @@ void trial() {
                 if (stock.held && !stockVolumeSeen) {
                     stockVolumeSeen = true;
                     logLine("[RadioVolume] Radio wheel recognized; the volume slider is available.");
+                }
+                if (stock.page && stock.page != wheelPage && wheelPagesLogged < 6) {
+                    wheelPage = stock.page;
+                    ++wheelPagesLogged;
+                    char line[96]{};
+                    std::snprintf(line, sizeof line, "[RadioVolume] Wheel page %08x (%s).", stock.page, seated ? "vehicle" : "on foot");
+                    logLine(line);
                 }
                 if (stockVolume.failed() && !stockVolumeReported) {
                     stockVolumeReported = true;

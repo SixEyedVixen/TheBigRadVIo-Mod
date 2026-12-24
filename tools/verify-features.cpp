@@ -155,6 +155,29 @@ static int stockVolumeTest() {
     CHECK(VirtualAlloc(image + kVolume, 4, MEM_COMMIT, PAGE_READWRITE) && VirtualAlloc(image + kWheel, 1, MEM_COMMIT, PAGE_READWRITE));
     auto& level = *reinterpret_cast<int32_t*>(image + kVolume);
     auto& wheel = image[kWheel];
+    // The app table with the wheel between two other apps, and its stack of pages.
+    struct App { uintptr_t vtable = 0; uint64_t pad[3]{}; uintptr_t stack = 0; };
+    struct Node { uint64_t pad = 0; uint32_t id = 0; };
+    struct Stack { uint32_t pad = 0, depth = 0; uintptr_t pages = 0; } stack;
+    struct Manager { uint64_t pad[4]{}; uintptr_t table = 0; uint16_t count = 0; } manager;
+    struct Entry { uint32_t key; uintptr_t app; };
+    static_assert(offsetof(App, stack) == 0x20 && offsetof(Node, id) == 8 && offsetof(Stack, pages) == 8 && offsetof(Manager, count) == 0x28);
+    uintptr_t methods[6]{};
+    methods[5] = base + kAppStateGetter;
+    App app;
+    app.vtable = reinterpret_cast<uintptr_t>(methods);
+    app.stack = reinterpret_cast<uintptr_t>(&stack);
+    Node root, front;
+    root.id = 0x8D96DEB4; // the weapon wheel
+    uintptr_t pages[]{reinterpret_cast<uintptr_t>(&root), reinterpret_cast<uintptr_t>(&front)};
+    stack.pages = reinterpret_cast<uintptr_t>(pages);
+    const Entry table[]{{1, 0}, {kWheelApp, reinterpret_cast<uintptr_t>(&app)}, {0x8646B488, 0}};
+    manager.table = reinterpret_cast<uintptr_t>(table);
+    manager.count = 3;
+    CHECK(VirtualAlloc(image + kAppManager, 8, MEM_COMMIT, PAGE_READWRITE));
+    *reinterpret_cast<uintptr_t*>(image + kAppManager) = reinterpret_cast<uintptr_t>(&manager);
+    const auto show = [&](uint32_t page) { front.id = page; stack.depth = page ? 2 : 1; };
+    show(kRadioPages[0]);
     const uint32_t hold = XINPUT_GAMEPAD_DPAD_LEFT, y = hold | XINPUT_GAMEPAD_Y, b = hold | XINPUT_GAMEPAD_B;
     Volume volume;
     ULONGLONG t = 1000;
@@ -162,7 +185,24 @@ static int stockVolumeTest() {
     CHECK(!volume.poll(base, {true, false, y}, t).held && level == 5); // the wheel is closed
     wheel = 1;
     CHECK(!volume.poll(base, {false, false, y}, t).held && level == 5); // the game is not in front
-    CHECK(volume.poll(base, {true, false, XINPUT_GAMEPAD_Y}, t).step == 0 && level == 5); // the weapon wheel uses LB
+    CHECK(volume.poll(base, {true, false, XINPUT_GAMEPAD_Y}, t).step == 0 && level == 5);
+    // The weapon wheel sets the same flag. D-Pad Left, the arrows and B (drop) belong to the game there.
+    show(0);
+    for (const uint32_t buttons : {hold, y, b, hold | XINPUT_GAMEPAD_DPAD_UP}) {
+        const auto weapon = volume.poll(base, {true, false, buttons}, t += 200);
+        CHECK(!weapon.held && weapon.step == 0 && level == 5 && weapon.page == 0x8D96DEB4);
+        CHECK(!volume.poll(base, {true, true, buttons}, t += 200).held);
+    }
+    manager.count = 0; // an unreadable table keeps the slider away, without turning it off for good
+    CHECK(!volume.poll(base, {true, false, y}, t += 200).held && !volume.failed());
+    manager.count = 3;
+    show(kRadioPages[1]);
+    CHECK(volume.poll(base, {true, false, hold}, t += 200).held);
+    // Going from the radio to the weapon wheel ends the hold, although the wheel flag stays set.
+    show(0);
+    CHECK(!volume.poll(base, {true, false, hold}, t += 200).held);
+    show(kRadioPages[0]);
+    CHECK(!volume.poll(base, {true, false, XINPUT_GAMEPAD_DPAD_UP}, t += 200).held && level == 5);
     auto result = volume.poll(base, {true, false, y}, t);
     CHECK(result.held && result.step == 1 && result.level == 6 && level == 6);
     CHECK(volume.poll(base, {true, false, y}, t += 100).step == 0 && level == 6);

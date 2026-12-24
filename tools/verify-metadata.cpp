@@ -66,6 +66,7 @@ struct Widget {
     std::array<uint8_t, 0x1a0> object{};
     char visible[textCapacity]{};
     unsigned writes = 0;
+    bool drawn = true; // the game can stop drawing a line without changing its text
 
     Widget(uint32_t name, uint32_t index, const char* value) {
         field(object, 0, gameBase + textClass);
@@ -114,6 +115,7 @@ void nativeSetter(uintptr_t address, const char* text) {
     auto& widget = *reinterpret_cast<Widget*>(address);
     widget.replace(text);
     ++widget.writes;
+    widget.drawn = true;
     if (rebuiltSlot) {
         *rebuiltSlot = rebuiltWidget;
         rebuiltSlot = nullptr;
@@ -380,7 +382,7 @@ void verifyNativeStationRecognition() {
     label.replace("Other station");
     publish(bridge, "Wrong station write", "Wrong artist");
     big.pass();
-    assert(title.shows("Published by YTMDesktop") && artist.shows("YTMDesktop artist"));
+    assert(title.shows("") && artist.shows("")); // our lines go, and nothing new is written
     assert(sawTrace("received=<Other station>"));
 
     Layout movedLayout;
@@ -407,6 +409,112 @@ void verifyNativeStationRecognition() {
     assert(sawTrace("title or label moved during Text/RawText"));
     movedLayout.pass(300);
     assert(replacementTitle.shows("Rebuilt inside Text") && movedArtist.shows("Same new track"));
+    desktop.store(nullptr);
+}
+
+// Tuning in with the radio off: the title line reads OFF, and the game drops it while it switches the style, after the
+// new title was written. The text is right from then on, but the line is not on screen.
+void verifyLineAfterPowerOn() {
+    DesktopBridge bridge{};
+    desktop.store(&bridge);
+    Layout layout;
+    Widget label(mediaTitle, 0, "Other station"), title(songTitle, 1, "OFF"), artist(artistName, 2, "");
+    layout.registry[0] = label.address();
+    layout.registry[1] = title.address();
+    layout.registry[2] = artist.address();
+    publish(bridge, "Meet the title", "The artist");
+    clockMs += 5000;
+    title.notify(textProperty);
+    artist.notify(textProperty);
+    field(title.object, 0x12c, radioOffStyle);
+    label.replace("WKTT");
+    label.notify(rawProperty);
+    for (unsigned i = 0; i < 100; ++i) layout.pass();
+    assert(title.shows("OFF"));
+
+    field(title.object, 0x12c, 0u);
+    title.notify(styleProperty);
+    queueTrackChange(bridge, true);
+    layout.pass();
+    assert(title.shows("Meet the title") && artist.shows("The artist"));
+    title.drawn = false;
+    for (unsigned i = 0; i < 100; ++i) {
+        queueTrackChange(bridge, true);
+        layout.pass();
+    }
+    assert(title.drawn && title.shows("Meet the title") && artist.shows("The artist"));
+
+    // Only a few rewrites: nothing keeps touching a settled wheel.
+    const unsigned settled = title.writes;
+    assert(settled <= 4 && artist.writes <= 4);
+    for (unsigned i = 0; i < 400; ++i) {
+        queueTrackChange(bridge, true);
+        layout.pass();
+    }
+    assert(title.writes == settled);
+
+    // Opening the wheel again repairs a line that was lost in the meantime.
+    title.drawn = false;
+    label.notify(rawProperty);
+    for (unsigned i = 0; i < 100; ++i) layout.pass();
+    assert(title.drawn);
+    desktop.store(nullptr);
+}
+
+// The game has no track for WKTT. On a station that has none either, it sees no change and leaves our lines in place.
+void verifyLinesAfterLeaving() {
+    DesktopBridge bridge{};
+    bridge.sequence = 200; // not mistaken for the bridge of an earlier test at the same address
+    desktop.store(&bridge);
+    Layout layout;
+    Widget label(mediaTitle, 0, "WKTT"), title(songTitle, 1, ""), artist(artistName, 2, "");
+    layout.registry[0] = label.address();
+    layout.registry[1] = title.address();
+    layout.registry[2] = artist.address();
+    title.notify(textProperty);
+    artist.notify(textProperty);
+    const auto tune = [&](const char* station) {
+        label.replace(station);
+        label.notify(rawProperty);
+        queueTrackChange(bridge, stationLabel(label.address()) != StationLabel::Other);
+    };
+    publish(bridge, "Choke hold", "Our artist");
+    tune("WKTT");
+    layout.pass(300);
+    assert(title.shows("Choke hold") && artist.shows("Our artist"));
+
+    tune("V-Rock");
+    layout.pass();
+    assert(title.shows("") && artist.shows(""));
+    const unsigned writes = title.writes;
+    for (unsigned i = 0; i < 50; ++i) layout.pass();
+    assert(title.writes == writes);
+
+    // Back on our station the lines return, also when nothing else changed.
+    tune("WKTT");
+    layout.pass(300);
+    assert(title.shows("Choke hold") && artist.shows("Our artist"));
+
+    // A station with a track fills the lines itself; its text is never touched.
+    title.replace("Game song");
+    tune("Worldwide FM");
+    layout.pass();
+    assert(title.shows("Game song") && artist.shows(""));
+    title.replace("Game song");
+    artist.replace("Game artist");
+    for (unsigned i = 0; i < 50; ++i) layout.pass();
+    assert(title.shows("Game song") && artist.shows("Game artist"));
+
+    // The label is blank for a moment while the game changes it. That is not another station yet.
+    tune("WKTT");
+    layout.pass(300);
+    label.replace("");
+    label.notify(rawProperty);
+    layout.pass();
+    assert(title.shows("Choke hold"));
+    label.replace("V-Rock");
+    layout.pass();
+    assert(title.shows("") && artist.shows(""));
     desktop.store(nullptr);
 }
 
@@ -496,7 +604,7 @@ void verifySourceNames() {
         queueTrackChange(bridge, true);
         layout.pass();
         assert(label.shows("WKTT News") && label.writes == nameWrites);
-        assert(title.shows("Autoplay next") && artist.shows("Another artist"));
+        assert(title.shows("") && artist.shows("")); // only our own lines are taken away
     }
     desktop.store(nullptr);
     setStationSource(AudioSource::Mode::Spotify);
@@ -536,7 +644,9 @@ int main() {
     verifySnapshot();
     verifyLayout();
     verifyNativeStationRecognition();
+    verifyLineAfterPowerOn();
+    verifyLinesAfterLeaving();
     verifyPortableObserver();
     verifySourceNames();
-    std::puts("Native metadata PASS: 13 locale entries, source names from the installer INI, automatic and manual metadata changes, widget rebuilds, station isolation and ordered Text/RawText.");
+    std::puts("Native metadata PASS: 13 locale entries, source names from the installer INI, automatic and manual metadata changes, widget rebuilds, station isolation, lines lost at power-on, lines left on other stations and ordered Text/RawText.");
 }

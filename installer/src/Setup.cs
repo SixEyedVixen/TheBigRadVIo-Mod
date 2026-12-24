@@ -683,8 +683,8 @@ sealed class Setup : Form
             : T("TheBigRadVIo is not installed", "TheBigRadVIo sin instalar");
         loaderDetails.Text = LoaderSummary("vicehook") + Environment.NewLine + LoaderSummary("vise");
         if (layout.pending) loaderNotice.Text = T("Recover the interrupted operation before choosing a loader.", "Recupera la operación interrumpida antes de elegir un cargador.");
-        else if (legacyYtm) loaderNotice.Text = T("A standalone YTMDesktop TheBigRadVIo variant is installed. Remove it with its original installer before installing this unified edition.",
-            "Hay instalada una variante independiente de TheBigRadVIo para YTMDesktop. Elimínala con su instalador original antes de instalar esta edición unificada.");
+        else if (legacyYtm) loaderNotice.Text = T("A standalone YTMDesktop Spotify Radio variant is installed. Remove it with its original installer before installing this unified edition.",
+            "Hay instalada una variante independiente de Spotify Radio para YTMDesktop. Elimínala con su instalador original antes de instalar esta edición unificada.");
         else if (layout.viceHook && layout.vise)
             loaderNotice.Text = RequestedLoader() == "auto"
                 ? T("Both loaders are available. Select ViceHook or VISE.", "Ambos cargadores están disponibles. Elige ViceHook o VISE.")

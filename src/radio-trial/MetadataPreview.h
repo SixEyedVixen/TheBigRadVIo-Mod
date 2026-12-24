@@ -269,6 +269,7 @@ void update(uintptr_t widget, const uint32_t* property) {
 
     original(widget, property);
     if (!stationUpdate) {
+        if (name == songTitle && key == styleProperty) linesChanged();
         if (name == songTitle && (key == styleProperty || key == textProperty) &&
             portable_ui::enabled.load(std::memory_order_relaxed)) {
             uint32_t currentName = 0, style = 0;

@@ -13,7 +13,13 @@
 namespace stock_radio {
 
 constexpr uintptr_t kVolume = 0x9F15E98; // int32, the game's media volume, 0..10
-constexpr uintptr_t kWheel = 0x9E2FF10;  // byte, 1 while the radio wheel is open
+constexpr uintptr_t kWheel = 0x9E2FF10;  // byte, 1 while the radio wheel or the weapon wheel is open
+// Both wheels are pages of one app (HUD_QUICK_SELECT). It keeps a stack of page ids; the top one is on screen. The game
+// itself compares it with these two ids (0x11763c0). The weapon wheel shows another page.
+constexpr uintptr_t kAppManager = 0x999ABD8;
+constexpr uintptr_t kAppStateGetter = 0x4DF8430;
+constexpr uint32_t kWheelApp = 0x2C790E9C;
+constexpr uint32_t kRadioPages[]{0x9A00EF05, 0x392E6CCB};
 constexpr int kMaxLevel = 10;
 constexpr ULONGLONG kRepeatMs = 160;
 
@@ -28,6 +34,7 @@ struct Result {
     bool pad = false;        // with the controller, not the keyboard
     int step = 0;            // -1 or +1 when a press or a repeat counted
     int level = -1;          // the game's volume now, on its own stations
+    uint32_t page = 0;       // the wheel page on screen while a wheel is open
 };
 
 class Volume {
@@ -51,7 +58,8 @@ public:
     Result poll(uintptr_t base, const Input& input, ULONGLONG now) {
         Result result;
         uint8_t wheel = 0;
-        if (!enabled_ || failed_ || !input.focused || !wheelOpen(base, wheel)) {
+        if (enabled_ && !failed_ && input.focused && wheelOpen(base, wheel)) result.page = wheelPage(base);
+        if (result.page != kRadioPages[0] && result.page != kRadioPages[1]) {
             stepping_ = padHold_ = keyHold_ = false;
             return result;
         }
@@ -110,6 +118,33 @@ private:
         const BOOL ok = write ? WriteProcessMemory(GetCurrentProcess(), target, value, size, &done)
                               : ReadProcessMemory(GetCurrentProcess(), target, value, size, &done);
         return ok && done == size;
+    }
+
+    // 0 when it cannot be read; the slider then stays away.
+    static uint32_t wheelPage(uintptr_t base) {
+        struct Entry { uint32_t key; uintptr_t app; };
+        uintptr_t manager = 0, table = 0, app = 0, vtable = 0, getter = 0, stack = 0, pages = 0, top = 0;
+        uint16_t apps = 0;
+        uint32_t depth = 0, page = 0;
+        const auto get = [](uintptr_t address, auto& value) { return address && copy(address, &value, sizeof value, false); };
+        if (!get(base + kAppManager, manager) || !manager || !get(manager + 0x20, table) || !table ||
+            !get(manager + 0x28, apps) || !apps || apps > 1024) return 0;
+        for (size_t first = 0, end = apps; first < end;) { // sorted by key
+            const size_t middle = first + (end - first) / 2;
+            Entry entry{};
+            if (!get(table + middle * sizeof entry, entry)) return 0;
+            if (entry.key == kWheelApp) {
+                app = entry.app;
+                break;
+            }
+            if (entry.key < kWheelApp) first = middle + 1;
+            else end = middle;
+        }
+        if (!get(app, vtable) || !vtable || !get(vtable + 0x28, getter) || getter != base + kAppStateGetter ||
+            !get(app + 0x20, stack) || !stack || !get(stack + 4, depth) || !depth || depth > 32 ||
+            !get(stack + 8, pages) || !pages || !get(pages + (depth - 1) * sizeof(uintptr_t), top) || !top ||
+            !get(top + 8, page)) return 0;
+        return page;
     }
 
     bool wheelOpen(uintptr_t base, uint8_t& wheel) {
