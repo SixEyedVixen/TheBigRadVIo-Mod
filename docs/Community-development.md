@@ -51,8 +51,8 @@ El puente marca las escrituras con una secuencia par/impar. El selector existent
 
 ## Créditos y procedencia
 
-- Alex Guale Muñoz, proyecto original TheBigRadVIo y base de la integración.
-- Yannam-Builds, autor Git DeccanHYD, PR 3. Se seleccionaron el reproductor local y su puente del commit 2e1b3a3 y se adaptaron a TheBigRadVIo. La detección y la titularidad de recursos del fork se revisaron. El adaptador VISE se apartó al comprobar que su `nativeExists` devolvía la disponibilidad global de natives en lugar de verificar cada hash y que el cierre no resolvía el ciclo de vida de las fibras. La captura genérica, la marca ViceWave, GameSound, el editor, el registro en Windows y el overlay del fork quedaron fuera del paquete.
+- Alex Guale Muñoz, proyecto original Spotify Radio y base de la integración.
+- Yannam-Builds, autor Git DeccanHYD, PR 3. Se seleccionaron el reproductor local y su puente del commit 2e1b3a3 y se adaptaron a Spotify Radio. La detección y la titularidad de recursos del fork se revisaron. El adaptador VISE se apartó al comprobar que su `nativeExists` devolvía la disponibilidad global de natives en lugar de verificar cada hash y que el cierre no resolvía el ciclo de vida de las fibras. La captura genérica, la marca ViceWave, GameSound, el editor, el registro en Windows y el overlay del fork quedaron fuera del paquete.
 - Yuykkk, commit 863adb9404a419c78c5242b40d9d8a31de3ea66a. Se incorporó la activación optativa de avisos, con dos ajustes y conservación de la secuencia en silencios temporales. Se mantuvo la autoría en Git.
 - ViceHook y LarpCity aportan el ecosistema de carga. VISE, de letilav0, y VODKA, de skuza-oss, se consultaron como referencia y se distribuyen por separado. El ZIP incluye GPL-3.0 y los avisos del Node.js privado. El código de Node.js 26.14.0 se obtiene de https://nodejs.org/dist/v26.14.0/node-v26.14.0.tar.xz.
 

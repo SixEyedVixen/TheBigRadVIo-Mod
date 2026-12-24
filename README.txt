@@ -1,5 +1,5 @@
-TheBigRadVIo v2.0.0
-Alex Guale Muñoz
+TheBigRadVIo
+SixEyedVixen. Fork of Spotify Radio by Alex Guale Muñoz
 
 ESPAÑOL
 

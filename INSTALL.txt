@@ -1,11 +1,11 @@
-TheBigRadVIo v2.0.1
+TheBigRadVIo
 
 ESPAÑOL
 
 Instalar o actualizar
-1. Descarga TheBigRadVIo-v2.0.1.zip. En PowerShell, ejecuta
-   Get-FileHash .\TheBigRadVIo-v2.0.1.zip -Algorithm SHA256
-   y compara el resultado con TheBigRadVIo-v2.0.1.zip.sha256. Extrae el ZIP.
+1. Descarga TheBigRadVIo-v<versión>.zip. En PowerShell, ejecuta
+   Get-FileHash .\TheBigRadVIo-v*.zip -Algorithm SHA256
+   y compara el resultado con el archivo .zip.sha256. Extrae el ZIP.
 2. Cierra el runner y espera a que se cierren los auxiliares de TheBigRadVIo.
    Abre TheBigRadVIoSetup.exe. Selecciona la carpeta del runner y, si se
    solicita, la carpeta del juego con los recursos admitidos.
@@ -58,9 +58,9 @@ pendientes.
 ENGLISH
 
 Install or update
-1. Download TheBigRadVIo-v2.0.1.zip. In PowerShell, run
-   Get-FileHash .\TheBigRadVIo-v2.0.1.zip -Algorithm SHA256
-   and compare the result with TheBigRadVIo-v2.0.1.zip.sha256. Extract the ZIP.
+1. Download TheBigRadVIo-v<version>.zip. In PowerShell, run
+   Get-FileHash .\TheBigRadVIo-v*.zip -Algorithm SHA256
+   and compare the result with the .zip.sha256 file. Extract the ZIP.
 2. Close the runner and wait for the TheBigRadVIo helpers to exit. Open
    TheBigRadVIoSetup.exe. Select the runner folder and, if requested, the
    game folder with the supported resources.

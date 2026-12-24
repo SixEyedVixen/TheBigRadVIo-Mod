@@ -2,7 +2,8 @@
 
 ## TheBigRadVIo
 
-- **Alex Guale Muñoz** created TheBigRadVIo, maintains the project and led the v2.0.0 integration.
+- **SixEyedVixen** maintains TheBigRadVIo, a fork of [Spotify Radio (LARP-SpotifyRadio)](https://github.com/alexguale0508/LARP-SpotifyRadio).
+- **Alex Guale Muñoz** created Spotify Radio, the mod TheBigRadVIo is built on, maintains that project and led its v2.0.0 integration.
 - **SardineCat** provided the layout-pass and `Text`/`RawText` metadata reference and YTMDesktop integration in [PR #5](https://github.com/alexguale0508/LARP-SpotifyRadio/pull/5). The personal-device behavior draws on the [alpha.18 source](https://github.com/SardineCat/LARP-SpotifyRadio/tree/c94d4b6fcbe603bfa12edc2f04ced49cbbb7c095/ytmdesktop). The v2.0.1 comparison also used alpha.18's YTMDesktop refresh cadence, receiver power handling, portable volume prompts and saved runner location as technical references. The original standalone installer, branding and binaries are separate. SardineCat created the [original YT Music Radio logo](https://github.com/SardineCat/LARP-SpotifyRadio/blob/c94d4b6fcbe603bfa12edc2f04ced49cbbb7c095/ytmdesktop/installer/art/station.svg). Alex Guale Muñoz supplied the square adaptation used here and the Local Music Radio artwork.
 - **Yannam-Builds** (Git author **DeccanHYD**) contributed the VISE adapter, folder playback and bridge, shared-resource ownership approach, and work on media and controls used as a basis or reference. [PR #3](https://github.com/alexguale0508/LARP-SpotifyRadio/pull/3) · [ViceWave](https://github.com/Yannam-Builds/ViceWave).
 - **Yuykkk** contributed the opt-in notification behavior. [Original commit](https://github.com/Yuykkk/LARP-SpotifyRadio/commit/863adb9404a419c78c5242b40d9d8a31de3ea66a).
