@@ -4,6 +4,7 @@
 
 - Fix a likely cause of game crashes (`0xc0000374`) with no controller connected, or after one disconnected. The mod looked for PlayStation pads through an old Windows feature that crashed inside the game. It now reads DualShock 4, DualSense and DualSense Edge directly.
 - The loader's log now says so when `[Controls] Enabled=0` turns off the track buttons and the volume slider.
+- Fix the radio not working in Tequila's native version. The helper app rejected its folder layout (`native\tequila.exe` with `mods` one folder up) and quit, with `Bridge rejected` in `TheBigRadVIoDesktop.log`.
 
 ## 2.2.2
 

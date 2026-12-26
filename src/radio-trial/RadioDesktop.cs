@@ -648,7 +648,9 @@ internal static class RadioDesktop {
         if (String.Equals(mods, Path.Combine(directory, "mods"), StringComparison.OrdinalIgnoreCase))
             return true;
         var parent = Directory.GetParent(directory);
-        return parent != null && String.Equals(Path.GetFileName(directory), "bin", StringComparison.OrdinalIgnoreCase) &&
+        // Tequila keeps its native version in a "native" folder below the one with "mods".
+        string below = Path.GetFileName(directory);
+        return parent != null && (String.Equals(below, "bin", StringComparison.OrdinalIgnoreCase) || String.Equals(below, "native", StringComparison.OrdinalIgnoreCase)) &&
                String.Equals(mods, Path.Combine(parent.FullName, "mods"), StringComparison.OrdinalIgnoreCase);
     }
 
@@ -668,6 +670,8 @@ internal static class RadioDesktop {
         if (!MatchesLarpLayout(Path.Combine(root, "mods"), executable) ||
             !MatchesLarpLayout(Path.Combine(bin, "mods") + Path.DirectorySeparatorChar, executable) ||
             !MatchesLarpLayout(Path.Combine(root, "mods"), Path.Combine(root, "larp.exe")) ||
+            !MatchesLarpLayout(Path.Combine(root, "mods"), Path.Combine(root, "native", "tequila.exe")) ||
+            MatchesLarpLayout(Path.Combine(root, "mods"), Path.Combine(root, "other", "tequila.exe")) ||
             MatchesLarpLayout(Path.Combine(root, "other", "mods"), executable) ||
             MatchesLarpLayout(Path.Combine(bin, "mods"), Path.Combine(bin, "other.exe")) ||
             MatchesLarpLayout(Path.Combine(bin, "mods"), Path.Combine(root, "other", "bin", "larp.exe")))
