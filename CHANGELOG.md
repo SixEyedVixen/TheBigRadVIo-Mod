@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.2.3
+
+- Fix a likely cause of game crashes (`0xc0000374`) with no controller connected, or after one disconnected. The mod looked for PlayStation pads through an old Windows feature that crashed inside the game. It now reads DualShock 4, DualSense and DualSense Edge directly.
+- The loader's log now says so when `[Controls] Enabled=0` turns off the track buttons and the volume slider.
+
 ## 2.2.2
 
 - Fix the volume slider appearing on the weapon wheel in 2.2.1, where its buttons also changed the game's radio volume. It now shows on the radio wheel only.

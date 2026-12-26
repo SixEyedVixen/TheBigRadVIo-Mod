@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// XInput and native Sony controller fallback adapted from SardineCat alpha.18.
+// Manual device shortcuts and the receiver power button, adapted from SardineCat alpha.18.
 #pragma once
 #include <windows.h>
-#include <Xinput.h>
-#include <mmsystem.h>
-#include <climits>
-#include <cwchar>
+#include "PadInput.h"
 #include "../spatial-radio/PersonalRadio.h"
 
 namespace personal_radio_input {
@@ -35,44 +32,13 @@ public:
         return command;
     }
 
-    bool powerButton(uint64_t now) {
-        if (!foreground()) return false;
-        XINPUT_STATE state{};
-        if (now >= nextScan) {
-            nextScan = now + 3000;
-            pad = XUSER_MAX_COUNT;
-            sony = UINT_MAX;
-            for (DWORD slot = 0; slot < XUSER_MAX_COUNT; ++slot) {
-                if (XInputGetState(slot, &state) != ERROR_SUCCESS) continue;
-                pad = slot;
-                break;
-            }
-            if (pad == XUSER_MAX_COUNT) {
-                const UINT count = joyGetNumDevs();
-                for (UINT slot = 0; slot < count && slot < 32; ++slot) {
-                    JOYCAPSW caps{};
-                    if (joyGetDevCapsW(slot, &caps, sizeof(caps)) == JOYERR_NOERROR &&
-                        (caps.wMid == 0x054c || std::wcsstr(caps.szPname, L"Wireless Controller") ||
-                         std::wcsstr(caps.szPname, L"DualSense"))) {
-                        sony = slot;
-                        break;
-                    }
-                }
-            }
-        }
-        if (pad < XUSER_MAX_COUNT && XInputGetState(pad, &state) == ERROR_SUCCESS)
-            return (state.Gamepad.wButtons & XINPUT_GAMEPAD_A) != 0;
-        JOYINFOEX info{};
-        info.dwSize = sizeof(info);
-        info.dwFlags = JOY_RETURNBUTTONS;
-        return sony != UINT_MAX && joyGetPosEx(sony, &info) == JOYERR_NOERROR && (info.dwButtons & JOY_BUTTON2);
+    // Cross on Sony pads, A on XInput.
+    static bool powerButton(const radio_pad::PadState& pad) {
+        return foreground() && (pad.buttons & XINPUT_GAMEPAD_A) != 0;
     }
 
 private:
     bigradvio::FootMode previous = bigradvio::FootMode::Off;
     bool accepting = false;
-    DWORD pad = XUSER_MAX_COUNT;
-    UINT sony = UINT_MAX;
-    uint64_t nextScan = 0;
 };
 }

@@ -541,6 +541,7 @@ void trial() {
     const bool personalEnabled = GetPrivateProfileIntW(L"PersonalRadio", L"Enabled", 1, settingsFile.c_str()) == 1;
     const bool canReadLocalRadioPower = personalEnabled && localRadioPowerSupported(base);
     const bool canReadRadioSelector = controlsEnabled && pause_signal::selectorSupported(base);
+    if (!controlsEnabled) logLine("[RadioTrial] Controls are off in TheBigRadVIo.ini: no track buttons and no volume slider.");
     if (controlsEnabled && !canReadRadioSelector) logLine("[RadioTrial] Native radio selector unavailable; direct track controls disabled.");
     radio_controls::Controls controls(settingsFile);
     radio_pad::Pad pad;
@@ -801,7 +802,7 @@ void trial() {
             input.hints = portable_ui::current();
             input.shortcut = personalInput.shortcut(input.eligible && !paused && controlsEnabled);
             if (controlsEnabled && !paused && personal.pollPowerButton(input))
-                input.powerButton = personalInput.powerButton(input.now);
+                input.powerButton = personalInput.powerButton(pad.read(input.now));
             const bool place = personal.step(input);
             device = personal.current();
             headgearMuted = personal.headgearMuted(input);

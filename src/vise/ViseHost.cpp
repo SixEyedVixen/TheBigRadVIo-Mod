@@ -161,7 +161,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* api, vise_plugin_info_v1* info) {
     if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                            reinterpret_cast<LPCWSTR>(&tick), &module)) return VISE_ERR_INTERNAL;
     *info = {sizeof *info, VISE_ABI_MAJOR, VISE_ABI_MINOR,
-             {"TheBigRadVIo", 12}, {"2.2.2", 5}, {"SixEyedVixen / Alex Guale / Yannam-Builds", 41}};
+             {"TheBigRadVIo", 12}, {"2.2.3", 5}, {"SixEyedVixen / Alex Guale / Yannam-Builds", 41}};
     host = api;
     const auto status = host->register_tick(host->ctx, tick, nullptr, &tickHandle);
     tickRegistered = status == VISE_OK;

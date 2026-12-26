@@ -19,7 +19,6 @@ static SHORT mockKey(int key) { return key >= 0 && key < 256 ? keys[key] : 0; }
 #include "../src/spatial-radio/Loudness.h"
 
 #pragma comment(lib, "xinput.lib")
-#pragma comment(lib, "winmm.lib")
 
 #define CHECK(x) do { if (!(x)) { std::printf("FAIL line %d: %s\n", __LINE__, #x); return 1; } } while (0)
 
@@ -32,6 +31,75 @@ static std::wstring writeIni(const wchar_t* name, const char* text) {
     std::fputs(text, f);
     std::fclose(f);
     return path;
+}
+
+static int sonyPadTest() {
+    using namespace radio_pad;
+    uint32_t state = 0;
+    // D-Pad left + Triangle, then L1 + R3, at the place each connection puts the buttons.
+    const auto at = [&](const SonyModel& model, uint8_t id, size_t place) {
+        std::vector<uint8_t> report(model.reportBytes, 0);
+        report[0] = id;
+        report[place] = 0x86;
+        report[place + 1] = 0x81;
+        return sonyReport(model, report.data(), report.size(), state) && state ==
+            (kSonyConnected | XINPUT_GAMEPAD_DPAD_LEFT | XINPUT_GAMEPAD_Y | XINPUT_GAMEPAD_LEFT_SHOULDER | XINPUT_GAMEPAD_RIGHT_THUMB);
+    };
+    CHECK(at({false, 64}, 0x01, 5));  // DualShock 4, USB
+    CHECK(at({false, 547}, 0x01, 5)); // Bluetooth, before a game turns the full reports on
+    CHECK(at({false, 547}, 0x11, 7)); // Bluetooth, full
+    CHECK(at({true, 64}, 0x01, 8));   // DualSense, USB
+    CHECK(at({true, 78}, 0x01, 5));   // Bluetooth, before
+    CHECK(at({true, 78}, 0x31, 9));   // Bluetooth, full
+    CHECK(sonyButtons(0x08, 0) == 0);
+    CHECK(sonyButtons(0x00, 0) == XINPUT_GAMEPAD_DPAD_UP);
+    CHECK(sonyButtons(0x07, 0) == (XINPUT_GAMEPAD_DPAD_UP | XINPUT_GAMEPAD_DPAD_LEFT));
+    CHECK(sonyButtons(0x04, 0) == XINPUT_GAMEPAD_DPAD_DOWN);
+    CHECK(sonyButtons(0x28, 0) == XINPUT_GAMEPAD_A);
+    CHECK(sonyButtons(0x08, 0x0c) == (kLeftTrigger | kRightTrigger));
+    // The wireless adapter without a pad, a report without buttons, and a short one.
+    uint8_t adapter[64]{0x01};
+    adapter[31] = 4;
+    CHECK(sonyReport({false, 64, true}, adapter, sizeof adapter, state) && state == 0);
+    CHECK(sonyReport({false, 64}, adapter, sizeof adapter, state) && state != 0);
+    const uint8_t other[64]{0x02};
+    CHECK(!sonyReport({false, 64}, other, sizeof other, state));
+    CHECK(!sonyReport({false, 64}, adapter, 6, state) && !sonyReport({false, 64}, adapter, 0, state));
+
+    // The reader itself, with a pipe in place of the pad: it follows the reports, and lets go when the pad disappears.
+    const auto name = L"\\\\.\\pipe\\bigradvio-pad-" + std::to_wstring(GetCurrentProcessId());
+    for (const bool unplug : {true, false}) {
+        const HANDLE pad = CreateNamedPipeW(name.c_str(), PIPE_ACCESS_OUTBOUND, PIPE_TYPE_MESSAGE, 1, 4096, 4096, 0, nullptr);
+        CHECK(pad != INVALID_HANDLE_VALUE);
+        const HANDLE device = CreateFileW(name.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, nullptr);
+        CHECK(device != INVALID_HANDLE_VALUE);
+        SonyPad::Shared shared;
+        std::thread reader([&] { SonyPad::readReports(shared, device, {false, 64}); });
+        const auto becomes = [&](uint32_t wanted) {
+            for (int i = 0; i < 400 && shared.state != wanted; ++i) Sleep(5);
+            return shared.state == wanted;
+        };
+        uint8_t report[64]{0x01};
+        DWORD written = 0;
+        report[5] = 0x06;
+        WriteFile(pad, report, sizeof report, &written, nullptr);
+        const bool held = becomes(kSonyConnected | XINPUT_GAMEPAD_DPAD_LEFT);
+        report[5] = 0x08;
+        WriteFile(pad, report, sizeof report, &written, nullptr);
+        const bool released = becomes(kSonyConnected);
+        if (unplug) CloseHandle(pad);
+        else SetEvent(shared.stop);
+        reader.join();
+        CloseHandle(device);
+        if (!unplug) CloseHandle(pad);
+        CHECK(held && released && shared.state == 0);
+    }
+    { // Looks for a real pad on this PC, and stops cleanly either way.
+        Pad pad;
+        for (int i = 0; i < 20; ++i, Sleep(10)) pad.read(GetTickCount64());
+    }
+    Sleep(50);
+    return 0;
 }
 
 static int controlsTest() {
@@ -383,7 +451,7 @@ static int loudnessTest() {
 }
 
 int main() {
-    if (controlsTest() || sourceTest() || aliasTest() || lockEntryTest() || stockVolumeTest() || replayGainTest() || loudnessTest()) return 1;
+    if (sonyPadTest() || controlsTest() || sourceTest() || aliasTest() || lockEntryTest() || stockVolumeTest() || replayGainTest() || loudnessTest()) return 1;
     std::printf("Features PASS: control presets, holds, chords and exit taps, source cycling and names, replaced lock routine, radio volume, ReplayGain tags, loudness and its cache.\n");
     return 0;
 }
