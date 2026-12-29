@@ -2,7 +2,7 @@
 // StockRadioVolume.h  --  the volume while the radio wheel is open: the game's own on its stations, else the source's.
 //
 // Hold the radio-wheel button (D-Pad Left / Q) and press D-Pad Up / Down or the arrow keys; Y / B also work on the
-// game's stations. The idea, the hold and repeat behaviour
+// game's stations unless they skip songs. The idea, the hold and repeat behaviour
 // and the safety checks follow RadioVolume by LoronsoDev (MIT, https://github.com/LoronsoDev/gta6-vise-mods), which
 // takes the two game offsets below from SpurgtFuglen's Radio Volume Control (MIT). See CREDITS.md.
 #pragma once
@@ -27,6 +27,8 @@ struct Input {
     bool focused = false;    // the game window is in front, and the game is not paused
     bool ownStation = false; // TheBigRadVIo is tuned: it has its own volume, so the game's is left alone
     uint32_t pad = 0;        // XInput buttons (PadInput.h)
+    uint32_t skipPads = 0;   // pad buttons that skip songs on the game's stations
+    bool volume = true;      // false: only look which wheel is open
 };
 
 struct Result {
@@ -35,6 +37,7 @@ struct Result {
     int step = 0;            // -1 or +1 when a press or a repeat counted
     int level = -1;          // the game's volume now, on its own stations
     uint32_t page = 0;       // the wheel page on screen while a wheel is open
+    bool radio = false;      // it is the radio wheel
 };
 
 class Volume {
@@ -58,8 +61,9 @@ public:
     Result poll(uintptr_t base, const Input& input, ULONGLONG now) {
         Result result;
         uint8_t wheel = 0;
-        if (enabled_ && !failed_ && input.focused && wheelOpen(base, wheel)) result.page = wheelPage(base);
-        if (result.page != kRadioPages[0] && result.page != kRadioPages[1]) {
+        if (!failed_ && input.focused && wheelOpen(base, wheel)) result.page = wheelPage(base);
+        result.radio = result.page == kRadioPages[0] || result.page == kRadioPages[1];
+        if (!result.radio || !enabled_ || !input.volume) {
             stepping_ = padHold_ = keyHold_ = false;
             return result;
         }
@@ -80,9 +84,11 @@ public:
             }
             result.level = level;
         }
-        // The D-Pad works everywhere. The extra buttons can mean something else on TheBigRadVIo, so not there.
+        // The D-Pad works everywhere. The extra buttons can mean something else on TheBigRadVIo, so not there, and not
+        // when one of the two skips songs.
+        const bool extras = !input.ownStation && !((padUp_ | padDown_) & input.skipPads);
         const auto on = [&](uint32_t arm, uint32_t extra, UINT key) {
-            return (padHold_ && (pressed(input.pad, arm) || (!input.ownStation && pressed(input.pad, extra)))) ||
+            return (padHold_ && (pressed(input.pad, arm) || (extras && pressed(input.pad, extra)))) ||
                 (keyHold_ && down(key));
         };
         const bool up = on(XINPUT_GAMEPAD_DPAD_UP, padUp_, keyUp_), lower = on(XINPUT_GAMEPAD_DPAD_DOWN, padDown_, keyDown_);

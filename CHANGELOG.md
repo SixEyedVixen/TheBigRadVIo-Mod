@@ -2,6 +2,8 @@
 
 ## 2.2.3
 
+- **Skip songs on the game's own stations**, with the same buttons as on yours: on the open radio wheel, `B` / `L` plays the next song and `X` / `J` starts the current one again. With the `Standard` layout only the keys work there, because `RB` / `LB` change the station. `[Controls] StationSkip=0` turns it off.
+- `Y` / `B` no longer change the volume of the game's stations in the `Classic` layout, where `B` skips. Hold D-Pad Left and press Up / Down instead.
 - Fix a likely cause of game crashes (`0xc0000374`) with no controller connected, or after one disconnected. The mod looked for PlayStation pads through an old Windows feature that crashed inside the game. It now reads DualShock 4, DualSense and DualSense Edge directly.
 - The loader's log now says so when `[Controls] Enabled=0` turns off the track buttons and the volume slider.
 - Fix the radio not working in Tequila's native version. The helper app rejected its folder layout (`native\tequila.exe` with `mods` one folder up) and quit, with `Bridge rejected` in `TheBigRadVIoDesktop.log`.

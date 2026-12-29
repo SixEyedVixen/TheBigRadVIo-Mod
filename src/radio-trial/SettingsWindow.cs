@@ -166,6 +166,8 @@ internal sealed class SettingsWindow : Form {
             values:new[]{"Standard","Classic","Custom"},names:new[]{"Standard","Classic (B / X skip)","Custom (TheBigRadVIo.ini)"},
             note:"Standard: RB/LB skip, L3 play/pause (hold: repeat), Y/B volume, RT/LT seek, R3 shuffle, X source.");
         Add("Controls","Controls with the wheel closed (View + button)","Controls","AnytimeChords","0",Kind.Flag);
+        Add("Controls","Skip songs on the game's stations","Controls","StationSkip","1",Kind.Flag,
+            note:"The next button plays the next song, the previous button starts this one again. With Standard, only the keys L and J.");
         Add("Controls","Volume slider on the radio wheel","RadioVolume","Enabled","1",Kind.Flag,
             note:"Hold D-Pad Left or Q, then press up or down.");
         Add("Controls","Seek step (seconds)","Controls","SeekSeconds","10",Kind.Whole,1,120);

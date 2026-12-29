@@ -67,7 +67,7 @@ See [INSTALL.txt](INSTALL.txt) for the full bilingual (English / Spanish) guide.
 
 ## Controls
 
-Controls apply while the game is focused and the custom station is selected and highlighted on the open radio wheel. Keyboard shortcuts also work anytime with **`Ctrl+Alt`**.
+Controls apply while the game is focused and the custom station is selected and highlighted on the open radio wheel. Song skip and the volume slider also work on the game's own stations. Keyboard shortcuts also work anytime with **`Ctrl+Alt`**.
 
 | Action | `Classic` (new installs) | `Standard` | Keyboard |
 | --- | --- | --- | --- |
@@ -78,7 +78,9 @@ Controls apply while the game is focused and the custom station is selected and 
 | Toggle Shuffle | `R3` | `R3` | `Home` |
 | Cycle Source | `View` | `X` | `Page Down` |
 
-**Volume slider:** on **any** station, hold **`D-Pad Left`** and press **`D-Pad Up` / `Down`**, or hold **`Q`** and press **`Up` / `Down`**. A slider under the song shows the level. On the game's stations it changes the game's own radio volume in steps of 10%, and `Y` / `B` work too. If you also have the separate `RadioVolume.asi` plugin, that one is used instead.
+**Song skip on the game's stations:** open the radio wheel on any of the game's own stations and press **`B`** for the next song or **`X`** to start the current one again (`L` / `J` on the keyboard). The game's stations can't go back to an earlier song. With the `Standard` layout only the keys work there, because `RB` / `LB` change the station. `StationSkip=0` in `[Controls]` turns it off.
+
+**Volume slider:** on **any** station, hold **`D-Pad Left`** and press **`D-Pad Up` / `Down`**, or hold **`Q`** and press **`Up` / `Down`**. A slider under the song shows the level. On the game's stations it changes the game's own radio volume in steps of 10%, and with the `Standard` layout `Y` / `B` work too. If you also have the separate `RadioVolume.asi` plugin, that one is used instead.
 
 - PlayStation pads use the same positions (`B` is Circle, `X` is Square, `Y` is Triangle, `View` is Share / Create).
 - Set `Preset=Standard` for the `RB` / `LB` layout, or `Preset=Custom` to define your own masks in `[Controls]`.
@@ -102,7 +104,7 @@ Most options apply **live** while playing (toggling `[Controls] Enabled` or `[Pe
 | `[YTMRs]` / `[YTMDesktop]` | `MasterVolume`, `AutoPlayOnTune`, `Popups` | Per-app volume (`0–200%`), first tune-in autoplay, and notifications |
 | `[Behavior]` | `PauseOnFocusLoss` | Pause playback when alt-tabbing away (`0`/`1`) |
 | `[UI]` / `[Card]` | `TrayIcon`, `Hud`, `Enabled`, `X`, `Y`, `Size`, `Opacity` | Tray settings icon, control HUD strip, and optional desktop track card |
-| `[Controls]` | `Preset`, `AnytimeChords`, `SeekSeconds`, `*Key`, `ExitKey` | Button preset, closed-wheel chords, seek step, and keybindings |
+| `[Controls]` | `Preset`, `AnytimeChords`, `StationSkip`, `SeekSeconds`, `*Key`, `ExitKey` | Button preset, closed-wheel chords, seek step, and keybindings |
 | `[RadioVolume]` | `Enabled`, `PadUp`, `PadDown`, `KeyUp`, `KeyDown` | Volume of the game's own stations from the radio wheel |
 | `[Updates]` | `Check` | Once-a-day GitHub release check (`0`/`1`) |
 

@@ -13,6 +13,7 @@ static SHORT mockKey(int key) { return key >= 0 && key < 256 ? keys[key] : 0; }
 #include "../src/radio-trial/StockRadioVolume.h"
 #undef GetAsyncKeyState
 #include "../src/radio-trial/LockEntry.h"
+#include "../src/radio-trial/StationSkip.h"
 #include "../src/spatial-radio/AudioSource.h"
 #include "../src/spatial-radio/ControlBridge.h"
 #include "../src/spatial-radio/ReplayGain.h"
@@ -213,6 +214,76 @@ static int aliasTest() {
 }
 
 // The game's own radio volume, against memory laid out like the game image.
+// The game's own stations: the same buttons skip there, once per press.
+static int stationSkipTest() {
+    using namespace radio_controls;
+    const auto poll = [](Controls& controls, uint32_t pad) { return controls.pollStation(true, pad); };
+    const uint32_t b = XINPUT_GAMEPAD_B, x = XINPUT_GAMEPAD_X, left = XINPUT_GAMEPAD_DPAD_LEFT;
+    const auto ini = writeIni(L"sr-skip.ini", "[Controls]\r\nEnabled=1\r\nPreset=Classic\r\n");
+    Controls classic(ini);
+    CHECK(classic.stationSkipPads() == (b | x));
+    CHECK(poll(classic, left | b) == 0); // held before the wheel opened
+    CHECK(poll(classic, left) == 0);
+    CHECK(poll(classic, left | b) == Next && poll(classic, left | b) == 0); // while the wheel button is held
+    CHECK(poll(classic, 0) == 0 && poll(classic, x) == Previous && poll(classic, 0) == 0);
+    CHECK(poll(classic, b | x) == 0 && poll(classic, 0) == 0);
+    CHECK(poll(classic, XINPUT_GAMEPAD_LEFT_SHOULDER | b) == 0 && poll(classic, 0) == 0);
+    CHECK(classic.pollStation(false, b) == 0 && poll(classic, b) == 0); // another station or wheel in between
+    CHECK(poll(classic, 0) == 0);
+    keys['L'] = static_cast<SHORT>(0x8000);
+    CHECK(poll(classic, 0) == Next && poll(classic, 0) == 0);
+    keys['L'] = 0;
+    // RB and LB change the station there, so Standard skips with the keys only.
+    writeIni(L"sr-skip.ini", "[Controls]\r\nPreset=Standard\r\n");
+    Controls standard(ini);
+    CHECK(standard.stationSkipPads() == 0 && poll(standard, 0) == 0);
+    CHECK(poll(standard, XINPUT_GAMEPAD_RIGHT_SHOULDER) == 0 && poll(standard, XINPUT_GAMEPAD_LEFT_SHOULDER) == 0);
+    keys['J'] = static_cast<SHORT>(0x8000);
+    CHECK(poll(standard, 0) == Previous);
+    keys['J'] = 0;
+    for (const char* text : {"[Controls]\r\nPreset=Classic\r\nStationSkip=0\r\n", "[Controls]\r\nPreset=Classic\r\nEnabled=0\r\n"}) {
+        writeIni(L"sr-skip.ini", text);
+        Controls off(ini);
+        CHECK(off.stationSkipPads() == 0 && poll(off, 0) == 0 && poll(off, b) == 0);
+    }
+    DeleteFileW(ini.c_str());
+
+    // What is asked of the game.
+    using namespace station_skip;
+    uint64_t station = 0x1234, missing = 0;
+    float left_ = 61.5f, asked = -1;
+    uint64_t used = 0;
+    const auto exists = [&](uint64_t id) { return id != missing; };
+    const auto call = [&](uint64_t id, auto... cells) -> uint64_t {
+        const uint64_t in[]{cells..., 0, 0};
+        if (id == kStation) return station;
+        if (in[0] != station) return 0;
+        if (id == kTimeLeft) return cell(left_) | 0xabcd00000000ull; // only the low half counts
+        used = id;
+        asked = seconds(in[1]);
+        return 1;
+    };
+    Skipper skipper;
+    auto done = skipper.run(true, 1000, call, exists);
+    CHECK(done.accepted && done.station == 0x1234 && done.left == 61.5f && used == kForward && asked == 62.5f);
+    used = 0;
+    CHECK(!skipper.run(true, 1200, call, exists).station && used == 0); // the time of the new song is not known yet
+    done = skipper.run(false, 1300, call, exists);
+    CHECK(done.accepted && used == kSongTime && asked == 0);
+    for (const float bad : {-3.0f, NAN, INFINITY, 1e9f}) CHECK(forward(bad) == 1);
+    used = 0;
+    station = 0; // the radio is off
+    CHECK(!skipper.run(true, 5000, call, exists).station && used == 0);
+    station = 0x1234;
+    for (const uint64_t id : {kStation, kTimeLeft, kForward}) {
+        missing = id;
+        CHECK(!skipper.run(true, 6000, call, exists).station && used == 0);
+    }
+    missing = kSongTime;
+    CHECK(!skipper.run(false, 7000, call, exists).station && used == 0);
+    return 0;
+}
+
 static int stockVolumeTest() {
     using namespace stock_radio;
     auto* const image = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0xA000000, MEM_RESERVE, PAGE_READWRITE));
@@ -298,9 +369,24 @@ static int stockVolumeTest() {
     CHECK(result.step == -1 && result.level == -1 && level == 10);
     CHECK(volume.poll(base, {true, false, 0}, t += 200).step == -1 && level == 9);
     keys['Q'] = keys[VK_DOWN] = 0;
+    // B skips songs in Classic: neither Y nor B is a volume button then, and the D-Pad still is.
+    const uint32_t skips = XINPUT_GAMEPAD_B | XINPUT_GAMEPAD_X;
+    for (const uint32_t buttons : {y, b}) {
+        result = volume.poll(base, {true, false, buttons, skips}, t += 200);
+        CHECK(result.radio && result.held && result.step == 0 && level == 9);
+    }
+    CHECK(volume.poll(base, {true, false, hold | XINPUT_GAMEPAD_DPAD_DOWN, skips}, t += 200).step == -1 && level == 8);
+    CHECK(volume.poll(base, {true, false, hold | XINPUT_GAMEPAD_DPAD_UP, skips}, t += 200).step == 1 && level == 9);
+    // With another volume mod loaded the wheel is still recognized, and nothing else happens.
+    result = volume.poll(base, {true, false, hold | XINPUT_GAMEPAD_DPAD_UP, skips, false}, t += 200);
+    CHECK(result.radio && !result.held && level == 9);
+    show(0);
+    CHECK(!volume.poll(base, {true, false, hold, skips}, t += 200).radio);
+    show(kRadioPages[0]);
     const auto off = writeIni(L"sr-volume.ini", "[RadioVolume]\r\nEnabled=0\r\n");
     volume.load(off.c_str());
-    CHECK(!volume.poll(base, {true, false, y}, t += 200).held && level == 9);
+    result = volume.poll(base, {true, false, y}, t += 200);
+    CHECK(!result.held && result.radio && level == 9);
     const auto custom = writeIni(L"sr-volume.ini", "[RadioVolume]\r\nPadUp=512\r\n");
     volume.load(custom.c_str());
     CHECK(volume.poll(base, {true, false, y}, t += 200).step == 0);
@@ -451,7 +537,7 @@ static int loudnessTest() {
 }
 
 int main() {
-    if (sonyPadTest() || controlsTest() || sourceTest() || aliasTest() || lockEntryTest() || stockVolumeTest() || replayGainTest() || loudnessTest()) return 1;
-    std::printf("Features PASS: control presets, holds, chords and exit taps, source cycling and names, replaced lock routine, radio volume, ReplayGain tags, loudness and its cache.\n");
+    if (sonyPadTest() || controlsTest() || sourceTest() || aliasTest() || lockEntryTest() || stationSkipTest() || stockVolumeTest() || replayGainTest() || loudnessTest()) return 1;
+    std::printf("Features PASS: control presets, holds, chords and exit taps, source cycling and names, replaced lock routine, radio volume, station skip, ReplayGain tags, loudness and its cache.\n");
     return 0;
 }

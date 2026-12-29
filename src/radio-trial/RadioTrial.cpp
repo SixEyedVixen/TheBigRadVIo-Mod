@@ -37,6 +37,7 @@ RADIO_IMPORT void showNotification(const char*);
 #include "../spatial-radio/SpatialSettings.h"
 #include "PortableUi.h"
 #include "PersonalRadioInput.h"
+#include "StationSkip.h"
 #include "../spatial-radio/ControlBridge.h"
 #include "RadioControls.h"
 #include "StockRadioVolume.h"
@@ -546,6 +547,8 @@ void trial() {
     radio_controls::Controls controls(settingsFile);
     radio_pad::Pad pad;
     stock_radio::Volume stockVolume;
+    station_skip::Skipper stationSkip;
+    unsigned stationSkipsLogged = 0;
     bool stockVolumeReported = false, stockVolumeSeen = false, stockVolumeChanged = false;
     uint32_t wheelPage = 0;
     unsigned wheelPagesLogged = 0;
@@ -948,9 +951,10 @@ void trial() {
             stock_radio::Result stock;
             // In a vehicle and on foot alike: on foot there is no device of ours while a game station plays, so the page of
             // the open wheel alone decides.
-            if (controlsEnabled && !stockVolumeElsewhere) {
+            if (controlsEnabled) {
                 const bool ownStation = call(indexNative) == spotifyIndex;
-                stock = stockVolume.poll(base, {context.focused && !spatialPaused(*spatial), ownStation, buttons}, sampleAt);
+                stock = stockVolume.poll(base, {context.focused && !spatialPaused(*spatial), ownStation, buttons,
+                                               controls.stationSkipPads(), !stockVolumeElsewhere}, sampleAt);
                 if (control) {
                     if (ownStation && stock.step) InterlockedExchangeAdd(&control->volumeSteps, stock.step);
                     if (stock.level >= 0) InterlockedExchange(&control->stockVolume, stock.level);
@@ -972,9 +976,25 @@ void trial() {
                     std::snprintf(line, sizeof line, "[RadioVolume] Wheel page %08x (%s).", stock.page, seated ? "vehicle" : "on foot");
                     logLine(line);
                 }
+                // The buttons that skip on TheBigRadVIo skip on the game's stations too.
+                const bool gameStation = !ownStation && !retuning && gameplay;
+                if (const uint32_t skip = controls.pollStation(stock.radio && gameStation, buttons)) {
+                    const bool next = (skip & radio_controls::Next) != 0;
+                    const auto done = stationSkip.run(next, sampleAt,
+                        [](uint64_t id, auto... cells) { return vehicle_position::call<uint64_t>(id, cells...); },
+                        [](uint64_t id) { return nativeExists(id) != FALSE; });
+                    if (done.station && stationSkipsLogged < 12) {
+                        ++stationSkipsLogged;
+                        char line[128]{};
+                        std::snprintf(line, sizeof line, "[RadioSkip] %s on station 0x%08x, %.1f s left: %s.",
+                                      next ? "Next song" : "Song from its start", done.station, done.left,
+                                      done.accepted ? "ok" : "refused by the game");
+                        logLine(line);
+                    }
+                }
                 if (stockVolume.failed() && !stockVolumeReported) {
                     stockVolumeReported = true;
-                    logLine("[RadioVolume] Unexpected game values; the game's radio volume control is off for this session.");
+                    logLine("[RadioVolume] Unexpected game values; the game's radio volume control and song skip are off for this session.");
                 }
             }
             if (control) InterlockedExchange(&control->wheel, !stock.held ? 0 :
@@ -1021,7 +1041,7 @@ void trial() {
             const auto sampledAt = GetTickCount64();
             if (sampledAt >= nextUpdate) break;
             const auto remaining = static_cast<DWORD>(nextUpdate - sampledAt);
-            scriptWait(open || stock.held ? (std::min)(remaining, folder_radio::selectorInputInterval) : remaining);
+            scriptWait(open || stock.radio ? (std::min)(remaining, folder_radio::selectorInputInterval) : remaining);
         } while (!radioStopping.load() && GetTickCount64() < nextUpdate);
     }
     if (trackReady) CloseHandle(trackReady);

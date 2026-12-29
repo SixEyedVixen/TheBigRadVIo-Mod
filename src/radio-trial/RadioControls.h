@@ -69,6 +69,7 @@ public:
         anytimePad_ = anytime;
         modifier_ = XINPUT_GAMEPAD_BACK;
         anytimeChords_ = number(L"AnytimeChords", 0, 1) != 0;
+        stationSkip_ = number(L"StationSkip", 1, 1) != 0;
         if (preset_ == Preset::Custom) {
             constexpr const wchar_t* wheelNames[]{L"RadioNextPad", L"RadioPreviousPad", L"RadioPlayPausePad",
                 L"RadioVolumeUpPad", L"RadioVolumeDownPad", L"RadioSeekForwardPad", L"RadioSeekBackPad",
@@ -164,6 +165,33 @@ public:
         return result;
     }
 
+    // Next and Previous with the radio wheel open on one of the game's own stations, with the same buttons and keys.
+    // LB and RB change the station there, so a layout that skips with them has only the keys.
+    uint32_t pollStation(bool open, uint32_t pad) {
+        if (!enabled_ || !stationSkip_ || !open) {
+            stationReady_ = false;
+            return 0;
+        }
+        const uint32_t usable = stationSkipPads();
+        uint32_t active = 0;
+        for (size_t i = 0; i < 2; ++i)
+            if ((held(pad, wheelPad_[i]) && (wheelPad_[i] & usable) == wheelPad_[i] &&
+                 !held(pad, XINPUT_GAMEPAD_LEFT_SHOULDER)) || down(keys_[i])) active |= 1u << i;
+        const uint32_t started = stationReady_ ? active & ~stationPrevious_ : 0; // held since before: not a press
+        stationReady_ = true;
+        stationPrevious_ = active;
+        return started == (Next | Previous) ? 0 : started;
+    }
+
+    // The pad buttons that skip on the game's stations; nothing else may use them there.
+    uint32_t stationSkipPads() const {
+        uint32_t pads = 0;
+        if (enabled_ && stationSkip_)
+            for (size_t i = 0; i < 2; ++i)
+                if (!(wheelPad_[i] & (XINPUT_GAMEPAD_LEFT_SHOULDER | XINPUT_GAMEPAD_RIGHT_SHOULDER))) pads |= wheelPad_[i];
+        return pads;
+    }
+
     void reset() {
         ready_ = false;
         previous_ = 0;
@@ -178,11 +206,12 @@ private:
 
     std::array<uint32_t, kActions> wheelPad_{}, anytimePad_{};
     std::array<UINT, kActions> keys_{};
-    uint32_t modifier_ = 0, exitPad_ = 0, previous_ = 0, scope_ = 0, lbBlocked_ = 0;
+    uint32_t modifier_ = 0, exitPad_ = 0, previous_ = 0, scope_ = 0, lbBlocked_ = 0, stationPrevious_ = 0;
     UINT exitKey_ = 0;
     ULONGLONG holdStart_ = 0;
     Preset preset_ = Preset::Standard;
     bool enabled_ = false, anytimeChords_ = false, ready_ = false, holdFired_ = false;
+    bool stationSkip_ = false, stationReady_ = false;
 };
 
 } // namespace radio_controls
